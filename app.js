@@ -5,12 +5,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': 
 /* k: share of the screen delay inside the score, so old scores can be re-corrected after calibration. te: normal session-to-session wobble before we know yours. */
 const AREAS = {
   spark: { n: 'Spark', kind: 'Check', what: 'Raw reaction speed', how: 'Hand at guard. The ring fills: touch anywhere.', why: 'It shows if your body is fresh today. It is a check, not a skill.', u: 'ms', k: 1, te: .05, min: .9 },
-  read: { n: 'Read the fight', kind: 'Training', what: 'Calling it before it lands', how: '15 real moments from 15 fights. Each one cuts out just before it happens. Spots light up. Touch the right one. Then you see what really happened, and the sign that gave it away.', why: 'Top fighters win time by seeing things early, not by having faster nerves.', u: 'ms', up: true, k: 0, te: .2, min: 4.5 },
   gates: { n: 'Four gates', kind: 'Training', what: 'Choosing fast', how: 'One gate fills. Touch that gate. First two gates, then four.', why: 'In a fight you never wait for one thing. Choosing is what slows you down.', u: 'ms', k: 1, te: .05, min: 1.3 },
   palus: { n: 'Palus', kind: 'Training', what: 'Reacting and striking', how: 'Hold a finger on Guard. When a target fills, strike it and come straight back to Guard.', why: 'It splits your time in two: how fast you start, and how fast your hand travels.', u: 'ms', k: 1, te: .05, min: 1.6 },
   last: { n: 'Last round', kind: 'Check', what: 'Staying sharp when tired', how: 'Same as Spark, for three minutes. Do not drift off.', why: 'Slow moments here show tiredness before you feel it.', u: 'ms', k: 1, te: .05, min: 3 },
+  read: { n: 'Read the fight', kind: 'Training', what: 'Calling it before it lands', how: 'You see two fighters, named by their shorts. The clip stops just before contact. Touch what comes. Then you see it again slowly, with the sign, why it worked and what comes next.', why: 'Top fighters win time by seeing things early, not by having faster nerves. It comes last, so you read while you are a little tired, like in a real round.', u: 'ms', up: true, k: 0, te: .2, min: 6 },
 };
-const IDS = Object.keys(AREAS), DAILY = ['spark', 'read', 'gates', 'palus'];
+const IDS = Object.keys(AREAS), DAILY = ['spark', 'gates', 'palus', 'read'];
 const PER_WEEK = 3, LAG0 = 58;
 
 /* ---------- storage: on this iPad at once, and in the private account store ---------- */
@@ -65,14 +65,14 @@ const goal = (g, skip) => { const h = vals(g, skip).slice(-3); if (!h.length) re
 const met = (g, v, t) => v != null && t != null && (AREAS[g].up ? v >= t : v <= t);
 const full = s => s.kind === 'full' && s.done && s.v === 2;
 const thisWeek = () => { const m = +monday(Date.now()); return S.sessions.filter(s => full(s) && s.ts >= m); };
-const plan = () => [...DAILY, ...(thisWeek().some(s => s.games.some(r => r.g === 'last')) ? [] : ['last'])];
+const plan = () => thisWeek().some(s => s.games.some(r => r.g === 'last')) ? DAILY : IDS;
 const minutes = l => Math.round(l.reduce((a, g) => a + AREAS[g].min + .4, 0)) + 1;
 const dateOf = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
 
 /* ---------- pages ---------- */
 let tab = 'today', wk = 0, pickArea = 'spark';
-const go = t => { tab = t; $$('nav [data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); $$('main>section').forEach(s => s.hidden = s.id !== t); scrollTo(0, 0); render(); };
+const go = t => { tab = t; $$('nav [data-tab]').forEach(b => b.dataset.tab === (t === 'notes' ? 'progress' : t) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); $$('main>section').forEach(s => s.hidden = s.id !== t); scrollTo(0, 0); render(); };
 $$('nav [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
 const render = () => PAGES[tab]();
 
@@ -85,7 +85,8 @@ const PAGES = {
     $('#todayL').innerHTML = `<div class="hero"><div class="week" role="img" aria-label="${n} of ${PER_WEEK} sessions done this week">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
       <h1>${title}</h1><p class="lead">${say}</p><button class="go" id="start">${rest || done ? 'Train anyway' : 'Start session'}</button>
       <p class="small"><b>Session goal:</b> ${have ? `hit ${Math.ceil(have / 2)} of ${have} goals, with 90% correct in the touch games.` : 'finish with 90% correct in the touch games. Speed comes second today.'}</p></div>`;
-    $('#todayR').innerHTML = `<div class="panel rows" id="plan"><div class="r th"><span>Or play one game</span><span>Last</span><span>Goal</span></div>${IDS.map(g => { const h = vals(g), on = l.includes(g), q = goal(g); return `<button class="r" data-g="${g}"><span><b>${AREAS[g].n}</b><br>${AREAS[g].what}</span><span class="num">${h.length ? fmt(g, h.at(-1).v) : '–'}</span><span class="num">${!on ? 'Done this week' : q == null ? 'Set a mark' : (AREAS[g].up ? 'Over ' : 'Under ') + fmt(g, q)}</span></button>`; }).join('')}</div>`;
+    let no = 0;
+    $('#todayR').innerHTML = `<div class="panel rows" id="plan">${IDS.map(g => { const h = vals(g), on = l.includes(g), q = goal(g); return `<button class="r${on ? '' : ' off'}" data-g="${g}"><i>${on ? ++no : ''}</i><span><b>${AREAS[g].n}</b><br>${AREAS[g].what}</span><span class="num">${!on ? 'Done this week' : q == null ? 'First mark' : `Goal <b>${fmt(g, q)}</b><br>Last ${fmt(g, h.at(-1).v)}`}</span></button>`; }).join('')}</div><p class="small" style="margin-top:14px">Touch a game to play only that one.</p>`;
     $('#start').onclick = () => session(l, 'full');
     $$('#plan [data-g]').forEach(b => b.onclick = () => session([b.dataset.g], 'single'));
   },
@@ -100,21 +101,22 @@ const PAGES = {
     const head = !ss.length ? 'No training this week' : up || dn ? [up && `${up} better`, dn && `${dn} worse`].filter(Boolean).join(', ') : mk ? 'Setting your marks' : 'Holding steady';
     const hits = ss.flatMap(s => s.games || []).filter(r => r.goal != null), gh = hits.filter(r => r.hit).length;
     const slots = [['Morning', 0, 12], ['Afternoon', 12, 16], ['Late afternoon', 16, 20], ['Night', 20, 24]].map(([n, f, t]) => { const q = vals('spark').slice(LEARN).filter(x => { const k = new Date(x.ts).getHours(); return k >= f && k < t; }); return { n, c: q.length, v: med(q.map(x => x.v)) }; }).filter(x => x.c >= 3);
-    $('#progress').innerHTML = `<div class="top"><div><h1>${head}</h1><p class="lead">${dateOf(a)} to ${dateOf(addDays(a, 6))}</p></div><div class="row"><button id="wkB">Earlier</button><button id="wkF" ${wk >= 0 ? 'disabled' : ''}>Later</button></div></div>
+    $('#progress').innerHTML = `<div class="top"><div><h1>${head}</h1><p class="lead">${dateOf(a)} to ${dateOf(addDays(a, 6))}</p></div><div class="row"><button id="toN">Notes</button><button id="wkB">Earlier</button><button id="wkF" ${wk >= 0 ? 'disabled' : ''}>Later</button></div></div>
       <div class="stats num"><div><b>${W} of ${PER_WEEK}</b>sessions done</div><div><b>${hits.length ? `${gh} of ${hits.length}` : '–'}</b>goals hit</div><div><b>${up ? names('Better') : '–'}</b>improved</div><div><b>${dn ? names('Worse') : '–'}</b>got worse</div></div>
       <div class="panel rows prog num"><div class="r th"><span>Game</span><span>This week</span><span>Before</span><span class="c4">Worse or better</span><span>Verdict</span></div>${rows.map(r => { const p = r.c ? Math.max(-15, Math.min(15, r.c.pct)) / 15 * 50 : 0, real = r.word === 'Better' || r.word === 'Worse'; return `<button class="r" data-a="${r.g}"><span><b>${AREAS[r.g].n}</b><br>${AREAS[r.g].what}</span><span>${r.cur.length ? fmt(r.g, med(r.cur.map(x => x.v))) : '–'}</span><span>${r.c ? fmt(r.g, r.c.was) : '–'}</span><span class="c4 bar">${r.c ? `<i class="${real ? 'on' : ''}" style="left:${p < 0 ? 50 + p : 50}%;width:${Math.max(.8, Math.abs(p))}%"></i>` : ''}</span><span>${real ? `<b>${r.word}</b>` : r.word}${r.c ? `<br>${Math.abs(r.c.pct).toFixed(1)}% ${AREAS[r.g].up ? (r.c.pct >= 0 ? 'earlier' : 'later') : r.c.pct >= 0 ? 'faster' : 'slower'}` : ''}</span></button>`; }).join('')}</div>
       <p class="under">A filled bar is a real change: bigger than your normal day-to-day swing. An open bar is not. Your first two goes at each game are left out, because you are still learning it.</p>
       <div class="part"><h2 id="chT"></h2><p id="chP"></p><svg id="chart" role="img"></svg></div>
       ${slots.length > 1 ? `<div class="part"><h2>Your sharpest time of day</h2><p>From your Spark results.</p><dl class="num">${slots.sort((x, y) => x.v - y.v).map(x => `<dt>${x.n}</dt><dd>${R(x.v)} ms</dd>`).join('')}</dl></div>` : ''}`;
-    $('#wkB').onclick = () => { wk--; render(); }; $('#wkF').onclick = () => { if (wk < 0) wk++; render(); };
+    $('#toN').onclick = () => go('notes'); $('#wkB').onclick = () => { wk--; render(); }; $('#wkF').onclick = () => { if (wk < 0) wk++; render(); };
     $$('#progress [data-a]').forEach(x => x.onclick = () => { pickArea = x.dataset.a; chart(); $('#chT').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     chart();
   },
 
   notes() {
     const l = S.sessions.filter(s => s.note || s.done).slice().reverse();
-    $('#notes').innerHTML = `<h1>Notes</h1><p class="lead">${l.length ? 'Each note is judged against your numbers.' : 'After every session you write a short note. It gets judged against your numbers and shows up here.'}</p>
+    $('#notes').innerHTML = `<div class="top"><h1>Notes</h1><button id="toP">Back to progress</button></div><p class="lead">${l.length ? 'Each note is judged against your numbers.' : 'After every session you write a short note. It gets judged against your numbers and shows up here.'}</p>
       ${l.map(s => `<article class="sec" data-id="${esc(s.id)}"><div><h3>${dateOf(s.ts)}</h3><p>${new Date(s.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p></div><div><blockquote>${s.note ? esc(s.note) : 'No note written.'}</blockquote><div class="rv">${reviewHtml(s.review)}</div><div class="row">${s.note && !s.review ? '<button class="ask">Judge this note</button>' : ''}<button class="ed">${s.note ? 'Edit' : 'Write a note'}</button></div></div></article>`).join('')}`;
+    $('#toP').onclick = () => go('progress');
     $$('#notes article').forEach(a => { const s = S.sessions.find(x => x.id === a.dataset.id); const q = $('.ask', a); if (q) q.onclick = () => judge(s, $('.rv', a), q); $('.ed', a).onclick = async () => { await noteCard(s); $('#flow').hidden = true; render(); }; });
   },
 
@@ -193,7 +195,7 @@ async function session(list, kind) {
       <p>${res.why || LABEL[g]}${t != null ? ` Goal was ${fmt(g, t)}.` : ''}${d != null ? ` ${Math.abs(d) < .5 ? 'Same as' : (A.u === 'ms' ? R(Math.abs(d)) + ' ms ' : Math.abs(R(d * 10) / 10) + ' ') + (d > 0 ? 'better than' : 'behind')} last time.` : ''}</p>
       <dl class="num"><dt>Correct</dt><dd>${R(res.acc * 100)}%</dd>${res.sub.map(x => `<dt>${x[0]}</dt><dd>${x[1] ?? '–'}${x[2] ? ' ' + x[2] : ''}</dd>`).join('')}</dl>
       ${res.acc < .85 && !['read', 'last'].includes(g) ? '<p>Too many mistakes. Slow down a touch until you are above 90%, then push.</p>' : ''}
-      ${res.bad ? `<p>${res.bad} ${res.bad > 1 ? 'tries were' : 'try was'} thrown out and repeated because the screen skipped a beat.</p>` : ''}<button class="go" data-r="n">${i + 1 < list.length ? 'Next game' : 'Finish'}</button>`, () => countUp($('#cnt'), res.v));
+      ${res.tip ? `<p class="block">${res.tip}</p>` : ''}${res.bad ? `<p>${res.bad} ${res.bad > 1 ? 'tries were' : 'try was'} thrown out and repeated because the screen skipped a beat.</p>` : ''}<button class="go" data-r="n">${i + 1 < list.length ? 'Next game' : 'Finish'}</button>`, () => countUp($('#cnt'), res.v));
     i++;
   }
   if (!s.games.length) return close();
@@ -249,7 +251,7 @@ Answer with JSON only: {"score": whole number 1-10 for how useful the note is as
     if (!r || typeof r !== 'object' || !r.verdict) throw { code: 'bad' };
     s.review = { score: Math.max(1, Math.min(10, R(+r.score) || 1)), verdict: String(r.verdict), right: String(r.right || ''), challenge: String(r.challenge || ''), next: String(r.next || ''), flag: String(r.flag || '') };
     save(s); box.innerHTML = reviewHtml(s.review);
-  } catch (e) { box.innerHTML = `<div class="review"><p>${e.code === 'rate_limited' ? 'Claude is busy right now.' : 'The review did not come through.'} Your note is saved. Open Notes later and press Judge this note.</p></div>`; if (btn) btn.hidden = false; }
+  } catch (e) { box.innerHTML = `<div class="review"><p>${e.code === 'rate_limited' ? 'Claude is busy right now.' : 'The review did not come through.'} Your note is saved. Open Progress, then Notes, later and press Judge this note.</p></div>`; if (btn) btn.hidden = false; }
 }
 
 /* ---------- delay test: a camera sees the whole chain, we subtract the part we can time ourselves ---------- */
@@ -263,7 +265,7 @@ const flashTest = () => Arena.run(async () => {
 /* ---------- guide ---------- */
 const L = (t, u) => `<a href="${u}">${t}</a>`;
 const GAMES_INFO = {
-  read: ['Strongest evidence', `Across 27 studies, top combat athletes read attacks faster and far more accurately than others ${L('(Zhang 2022)', 'https://doi.org/10.3389/fpsyg.2022.961960')}. Practising with real footage that is cut off early, and then shows the rest, gave large gains in 12 training studies, and it carried over to field tests ${L('(Müller 2024)', 'https://doi.org/10.1007/s40279-024-02073-6')}.`, 'This exact game has not been tested in a study. The ring camera shows the fight from the side, not from your own eyes. The cut is accurate to about a tenth of a second, so watch the trend, not one result. Moments were marked frame by frame, not by a judge.'],
+  read: ['Strongest evidence', `Across 27 studies, top combat athletes read attacks faster and far more accurately than others ${L('(Zhang 2022)', 'https://doi.org/10.3389/fpsyg.2022.961960')}. Practising with real footage that is cut off early, and then shows the rest, gave large gains in 12 training studies, and it carried over to field tests ${L('(Müller 2024)', 'https://doi.org/10.1007/s40279-024-02073-6')}.`, 'This exact game has not been tested in a study. The ring camera shows the fight from the side, not from your own eyes. The cut is accurate to about a tenth of a second, so watch the trend, not one result. The moments, and the reasons given with them, were marked from the pictures, not by a coach or judge. If you see it differently, trust your eye and write it in your note.'],
   gates: ['Moderate evidence', `International-level combat athletes stood out in choosing tests. In simple reactions there was almost no difference ${L('(2025 study)', 'https://doi.org/10.2478/tperj-2025-0011')}. Six weeks of training, three times a week, made young hockey players faster at choosing, and it lasted six weeks ${L('(Schwab 2012)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3763307')}.`, 'The players were 12 to 16 years old, and a different, untrained task did not improve.'],
   palus: ['Moderate evidence', `Visual training, such as light boards and screen drills, made athletes react faster. Pooled over 13 groups the gain was large. Where the test differed from the training it was about half, but still real ${L('(Guo 2025)', 'https://doi.org/10.3389/fphys.2025.1664572')}. In taekwondo, six weeks of light training three times a week beat normal training alone ${L('(2025)', 'https://dergipark.org.tr/tr/download/article-file/5244860')}, though that study was small and the groups were not equal at the start.`, 'The name is history, not proof: Roman recruits struck a post called the palus and had to keep their guard while doing it.'],
   spark: ['Proven as a check', `Simple reaction time slows with tiredness and after concussion. Touches under 100 ms count as guesses, the limit sprinting uses for false starts ${L('(World Athletics)', 'https://worldathletics.org/news/news/iaaf-sprint-start-research-project-is-the-100')}.`, 'Do not expect big gains here. Use it to see how fresh you are.'],
@@ -271,19 +273,31 @@ const GAMES_INFO = {
 };
 const WORDS = [['ms', 'Milliseconds. 1000 ms is one second. Lower is faster. Only in Read the fight is higher better.'], ['Middle time', 'The middle of all your touches. One lucky or sleepy touch cannot change it.'], ['Correct', 'How often you got it right. Stay above 90%. Fast and wrong is not fast.'], ['Spread', 'How much your touches differ. Small means you are steady.'], ['Too soon', 'You touched before you could have seen it. That is a guess, so it is repeated.'], ['Price of choice', 'How much slower you are with four options than with two.'], ['Reaction and movement', 'Reaction: light on until your hand leaves guard. Movement: leaving guard until you hit.'], ['Lapse', 'A touch of 355 ms or slower in Last round. Your mind was away.'], ['Goal', 'A small step past your last three results. 2% faster, or 3% earlier in Read the fight.'], ['Starting mark', 'Your third to fifth result. Everything later is compared with it.'], ['No real change', 'The difference is no bigger than your normal daily swing. Not good, not bad.']];
 const OUT = [['Feint and Pull back', 'Fencers are better at holding back, but training it on a screen did not carry over in studies. Train feints with a partner.'], ['The crowd', `Tracking many objects. In a review, two of three studies found no carry-over to real tasks ${L('(Vater 2021)', 'https://doi.org/10.3758/s13423-021-01892-2')}.`], ['Far mountain', 'Masters do use side vision, but the training study found no clear gain over the control group. It lives on as an eye position tip.'], ['Sen, Bell, Double attack', 'Real effects in the lab. We found no good training study in fighters.'], ['Flicker', `Blinking glasses do look promising: in a 2026 trial boxers improved in reaction time and punch accuracy ${L('(boxing trial)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC13290118/')}. That needs real glasses during drills. A blinking dot on a screen is not the same.`]];
+const PMC = n => 'https://pmc.ncbi.nlm.nih.gov/articles/PMC' + n;
+const REASONS = [
+  ['Proven in studies', 'These come from published research.', 1, [
+    `Stopping a video before the action trains you to see it coming ${L('(12 studies)', 'https://doi.org/10.1007/s40279-024-02073-6')}.`, 'In those studies the gain showed up in field tests too, not only on a screen.', 'You guess first and then see the rest. That is how those studies trained people.',
+    `Simple reaction speed does not clearly decide who wins in combat sports ${L('(review)', 'https://www.redalyc.org/journal/710/71065391002/71065391002.pdf')}.`, 'Reading the opponent does separate the best from the rest.', `Trained fighters can read an attack from the way the body moves ${L('(2024 study)', 'https://doi.org/10.3389/fspor.2024.1468209')}.`, `Experts rest their eyes on head and chest ${L('(overview)', 'https://researchonline.ljmu.ac.uk/25602/2/Perceptualcognitive.pdf')}. The clips let you practise that.`, 'From there, side vision picks up small changes sooner.',
+    `Where a man stands and what he just did also tell you what comes ${L('(overview)', 'https://doi.org/10.4324/9781315146270-3')}.`, `Seeing more of the same opponent made people predict him better ${L('(2023 study)', 'https://doi.org/10.3389/fcogn.2023.1100911')}.`, `Mixing signs beats drilling one at a time, on average ${L('(review)', PMC('10950551'))}. So the same sign never comes twice in a row.`, `Spread-out practice sticks better in many motor tasks, though not in all ${L('(overview)', PMC('5553926'))}.`, `Looking for the sign yourself may hold up better under pressure than being told first ${L('(tennis study)', PMC('11747770'))}. So you choose first and read after.`,
+    `Choosing separates top fighters more than simple speed ${L('(2025 study)', 'https://doi.org/10.2478/tperj-2025-0011')}. That is Four gates.`, `Light and screen drills make athletes react faster ${L('(Guo 2025)', 'https://doi.org/10.3389/fphys.2025.1664572')}. That is Palus.`, `Three times a week for six weeks worked in young hockey players ${L('(Schwab 2012)', PMC('3763307'))}. That is your plan.`]],
+  ['Real fights', 'This is sound training logic, not proof.', 17, ['Real fighters, no cartoons.', 'Real speed.', 'Real distance.', 'Real set-ups before the shot.', 'Real mistakes you can learn to punish.', 'Many styles: 43 moments from ' + new Set(MOMENTS.map(m => m.f)).size + ' fights.', 'Hands and legs.', 'Attack, shot choice and defence.', 'You see what worked in the ring.', 'You read hundreds of attacks without taking one hit.']],
+  ['How the game is built', 'Every rule here has a job.', 27, ['You decide. You do not just watch.', 'You choose before you can know.', 'You see the answer straight away.', 'Half speed shows you the sign.', 'The shorts tell you who is who.', 'Why it worked gives you a rule to use again.', 'What comes next prepares you for the second shot.', 'Two right calls in a row and the clip stops earlier.', 'A moment you miss comes back next time.', 'Fifteen moments, then it is done.', 'While the clip plays there is nothing else on the screen.', 'It comes last, when you are a little tired, like in a real round.']],
+  ['How you improve', 'You can check all of this yourself.', 39, ['Every game is measured.', 'The hidden delay of the screen is taken off.', 'Touches that are too early do not count.', 'You are compared only with yourself.', 'Goals are small steps.', 'Your weakest sign is named after every round.', 'A note makes you think about why.', 'The weekly report separates real progress from luck.', 'A slow Spark warns you on a tired day.', 'It takes minutes, so you can keep doing it.', 'It works on a wall at home.', 'It adds reading practice without extra sparring.']],
+];
 function guidePage() {
   const sec = (a, b) => `<div class="sec"><div>${a}</div><div>${b}</div></div>`;
-  $('#guide').innerHTML = `<h1>Guide</h1><p class="lead">What everything means, and the proof behind it. Checked 1 January 2027.</p>
-    <h2>The games</h2>${['read', 'gates', 'palus', 'spark', 'last'].map(g => sec(`<h3>${AREAS[g].n}</h3><p>${AREAS[g].kind}. ${GAMES_INFO[g][0]}.</p>`, `<p><b>${AREAS[g].what}.</b> ${AREAS[g].why}</p><p>${GAMES_INFO[g][1]}</p><p><b>Limit:</b> ${GAMES_INFO[g][2]}</p>`)).join('')}
-    <h2>The words</h2><dl class="words">${WORDS.map(w => `<dt>${w[0]}</dt><dd>${w[1]}</dd>`).join('')}</dl>
-    <h2>Your plan</h2>
+  $('#guide').innerHTML = `<h1>Guide</h1><p class="lead">Touch a line to open it. Checked 1 January 2027.</p><div style="margin-top:32px">
+    <details class="why"><summary>50 reasons why this works</summary>${REASONS.map(r => `<h3>${r[0]}</h3><p>${r[1]}</p><ol start="${r[2]}" style="margin-top:10px">${r[3].map(x => `<li>${x}</li>`).join('')}</ol>`).join('')}</details>
+    <details><summary>The games</summary>${IDS.map(g => sec(`<h3>${AREAS[g].n}</h3><p>${AREAS[g].kind}. ${GAMES_INFO[g][0]}.</p>`, `<p><b>${AREAS[g].what}.</b> ${AREAS[g].why}</p><p>${GAMES_INFO[g][1]}</p><p><b>Limit:</b> ${GAMES_INFO[g][2]}</p>`)).join('')}
+    </details><details><summary>The words</summary><dl class="words">${WORDS.map(w => `<dt>${w[0]}</dt><dd>${w[1]}</dd>`).join('')}</dl>
+    </details><details><summary>Your plan</summary>
     ${sec('<h3>Position</h3><p>Yes, it matters.</p>', `<p>Signals further from where you look are answered later ${L('(2026 study)', 'https://doi.org/10.3389/frvir.2026.1706034')}. So distance, height and eye position change your score. Standing was faster than sitting in one study ${L('(2018)', 'https://journals.lww.com/iaph/fulltext/2018/12020/reaction_time_in_sitting_and_standing_postures.3.aspx')}, while others found no difference.</p><p>Kendo masters keep their eyes still on the opponent and take in the whole body with side vision ${L('(Kato 2020)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739574')}. Do the same. We found no study that proves one fighting stance reacts fastest, so use your own and never change it between sessions.</p>`)}
     ${sec('<h3>Three times a week</h3><p>For six weeks</p>', '<p>The boxing, taekwondo and hockey studies all trained three times a week for six weeks. Their sessions were longer and included physical drills. Ours are the screen part only. The boxing trial reports that reaction gains faded within four weeks of stopping, so keep a little going.</p>')}
     ${sec('<h3>16:00 to 19:00</h3><p>Same hour each time</p>', `<p>Most studies find simple reactions fastest in the late afternoon or early evening, though not all agree ${L('(review, 2023)', 'https://doi.org/10.1007/s11325-023-02895-0')}. The same hour matters most.</p>`)}
-    <h2>How you are measured</h2>
+    </details><details><summary>How you are measured</summary>
     ${sec('<h3>From light to touch</h3>', `<p>The clock starts with the exact picture that draws the signal and stops at the time stamp of your touch. The hidden delay of the screen is subtracted: 58 ms on average for Apple devices in a lab test ${L('(Pronk 2020)', 'https://doi.org/10.3758/s13428-019-01321-2')}, or your own value from Setup. If the screen skips a picture, that try is thrown out and repeated.</p>`)}
-    <h2>What we took out</h2>${OUT.map(o => sec(`<h3>${o[0]}</h3>`, `<p>${o[1]}</p>`)).join('')}
-    <div class="block"><h3>Two honest limits</h3><p>A 2024 review found no good evidence that general brain training makes athletes better in competition ${L('(Fransen 2024)', 'https://doi.org/10.1007/s40279-024-02060-x')}. Sparring and studying opponents stay the main work.</p><p>This is not a medical test. Slow reactions are a known sign of concussion ${L('(consensus statement)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3715021')}. After a hard hit to the head, stop and see a doctor, whatever the app says.</p></div>`;
+    </details><details><summary>What we took out</summary>${OUT.map(o => sec(`<h3>${o[0]}</h3>`, `<p>${o[1]}</p>`)).join('')}
+    </details></div><div class="block"><h3>Two honest limits</h3><p>A 2024 review found no good evidence that general brain training makes athletes better in competition ${L('(Fransen 2024)', 'https://doi.org/10.1007/s40279-024-02060-x')}. Sparring and studying opponents stay the main work.</p><p>This is not a medical test. Slow reactions are a known sign of concussion ${L('(consensus statement)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3715021')}. After a hard hit to the head, stop and see a doctor, whatever the app says.</p></div>`;
 }
 render();
 addEventListener('load', () => TV.load().catch(() => { }));

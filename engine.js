@@ -61,7 +61,8 @@ const Arena = (() => {
     if (!raf) raf = requestAnimationFrame(loop);
     try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
     try {
-      for (const n of A.fast ? [] : ['3', '2', '1']) await A.hold(650, () => { A.base(); A.text(n, A.cx, A.cy, 18); });
+      /* one slow breath: the ring closes, then the game starts */
+      if (!A.fast) await A.hold(2200, t => { const p = Math.min(1, t / 2000), e = p * p * (3 - 2 * p); A.base(); A.ring(A.cx, A.cy, 15 * A.u, '#2c3c3d', .7); c.beginPath(); c.arc(A.cx, A.cy, 15 * A.u, -Math.PI / 2, -Math.PI / 2 + e * Math.PI * 2); c.strokeStyle = ACC; c.lineCap = 'round'; c.lineWidth = .7 * A.u; c.stroke(); c.lineCap = 'butt'; A.text('Ready', A.cx, A.cy, 5); });
       return await game();
     } finally {
       A.on = false; A.cue = null; cancelAnimationFrame(raf); raf = 0; cv.parentNode.hidden = true;
