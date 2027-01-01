@@ -173,10 +173,12 @@ async function session(list, kind) {
   const s = { id: 's' + Date.now(), v: 2, ts: Date.now(), kind, lag: S.set.lag, src: S.set.src, check, games: [] };
   for (let i = 0; i < list.length;) {
     const g = list[i], A = AREAS[g], t = goal(g), h = vals(g, s.id), slow = check.hz && check.hz < 55;
+    if (g === 'read') TV.warm();
     const q = await card(`<p>${list.length > 1 ? `Game ${i + 1} of ${list.length}. ` : ''}${A.what}</p><h1>${A.n}</h1><p style="font-size:21px;line-height:1.45">${A.how}</p>
       <p class="tip"><b>Why:</b> ${A.why}</p><p><b>Goal:</b> ${t == null ? 'set your first mark. Aim for 90% correct.' : `${A.up ? 'reach' : 'beat'} <span class="num">${fmt(g, t)}</span>.`} ${h.length && h.length < LEARN ? 'You are still learning this game.' : ''}</p>
       ${slow ? `<p>Your screen runs at ${check.hz} refreshes per second. Turn Low Power Mode off for true readings.</p>` : ''}
       <div class="row"><button class="go" data-r="go">Go</button>${list.length > 1 ? '<button data-r="skip">Skip</button>' : ''}<button data-r="end">${s.games.length ? 'End session' : 'Cancel'}</button></div>`);
+    if (g === 'read' && q !== 'go') { await TV.opening; TV.close(); }
     if (q === 'end') break; if (q === 'skip') { i++; continue; }
     let res; Arena.audio();
     try { res = await Arena.run(() => Games[g]()); } catch (e) {
@@ -284,3 +286,4 @@ function guidePage() {
     <div class="block"><h3>Two honest limits</h3><p>A 2024 review found no good evidence that general brain training makes athletes better in competition ${L('(Fransen 2024)', 'https://doi.org/10.1007/s40279-024-02060-x')}. Sparring and studying opponents stay the main work.</p><p>This is not a medical test. Slow reactions are a known sign of concussion ${L('(consensus statement)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3715021')}. After a hard hit to the head, stop and see a doctor, whatever the app says.</p></div>`;
 }
 render();
+addEventListener('load', () => TV.load().catch(() => { }));

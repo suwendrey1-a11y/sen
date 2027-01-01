@@ -56,18 +56,20 @@ const todaysScenes = (day = new Date(), n = 15) => { let prev = [], d = new Date
 
 /* The official YouTube player. It is never covered: between moments the whole player is put away. */
 const TV = (() => {
-  const T = { p: null, state: -1, err: 0, rate: 1 }; let ready = null, c0 = -1, w0 = 0;
+  const T = { p: null, state: -1, err: 0, rate: 1, since: 0 }; let ready = null, c0 = -1, w0 = 0;
   T.load = () => ready ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ready = null; no(new Error('tv')); }; document.head.append(s); setTimeout(() => window.YT?.Player || (ready = null, no(new Error('tv'))), 12000); });
   T.open = async (id, start) => {
-    await T.load(); T.state = -1; T.err = 0; T.close(); const h = document.createElement('div'); $('#tv').append(h);
-    await new Promise((ok, no) => { T.p = new YT.Player(h, { videoId: id, width: '100%', height: '100%', host: 'https://www.youtube.com', playerVars: { start: Math.max(0, Math.floor(start)), autoplay: 1, mute: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, cc_load_policy: 0, origin: location.origin }, events: { onReady: () => { T.p.mute(); T.p.playVideo(); ok(); }, onStateChange: e => { T.state = e.data; }, onError: e => { T.err = e.data || 1; ok(); } } }); setTimeout(() => no(new Error('tv')), 15000); });
+    await T.load(); T.state = -1; T.err = 0; T.close(); $('#tv').hidden = false; const h = document.createElement('div'); $('#tv').append(h);
+    await new Promise((ok, no) => { T.p = new YT.Player(h, { videoId: id, width: '100%', height: '100%', host: 'https://www.youtube.com', playerVars: { start: Math.max(0, Math.floor(start)), autoplay: 1, mute: 1, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, cc_load_policy: 0, origin: location.origin }, events: { onReady: () => { T.p.mute(); T.p.playVideo(); ok(); }, onStateChange: e => { T.state = e.data; if (e.data === 1 && !T.since) T.since = performance.now(); }, onError: e => { T.err = e.data || 1; ok(); } } }); setTimeout(() => no(new Error('tv')), 15000); });
   };
   /* Film time now. The player reports in steps, so the gap is filled with our own clock. */
   T.now = () => { const c = T.p.getCurrentTime(), w = performance.now(); if (c !== c0) { c0 = c; w0 = w; } return T.state === 1 ? c + Math.min(.3, (w - w0) / 1000) * T.rate : c; };
   T.speed = r => { T.rate = r; try { T.p.setPlaybackRate(r); } catch (e) { } };
   T.go = t => { T.p.seekTo(Math.max(0, t), true); if (T.state !== 1) T.p.playVideo(); };
+  /* Get the first fight ready, out of sight, while the game is being explained. Never while another game is timed. */
+  T.warm = () => T.opening ||= T.open(FILM, todaysScenes()[0].m[1] - 5).catch(() => { }).finally(() => { T.opening = null; });
   T.show = on => { $('#tv').classList.toggle('on', on); };
-  T.close = () => { try { T.p?.destroy(); } catch (e) { } T.p = null; c0 = -1; $('#tv').innerHTML = ''; T.show(false); };
+  T.close = () => { try { T.p?.destroy(); } catch (e) { } T.p = null; c0 = -1; T.since = 0; $('#tv').innerHTML = ''; T.show(false); };
   return T;
 })();
 
@@ -101,11 +103,11 @@ Games.read = async (N = 15) => {
   tv.hidden = false; let lead = .3, run = 0, n = 0, right = 0, late = 0; const leads = [], rts = [], tally = { who: [0, 0], where: [0, 0], def: [0, 0] };
   try {
     base(0, 'Getting the fights ready', 'You will see 15 short moments. Each one cuts out just before it happens. Then touch the right spot.');
-    await TV.open(FILM, list[0].m[1] - 5); const t0 = performance.now();
+    if (TV.opening) await TV.opening; if (!TV.p || TV.err) await TV.open(FILM, list[0].m[1] - 5); const t0 = performance.now();
     const ok = await until(() => { if (!TV.err && performance.now() - t0 > 7000 && !tv.classList.contains('on')) { TV.show(true); base(0, 'If it does not start, touch the picture', ''); } return TV.err || TV.state === 1 && TV.p.getCurrentTime() > .3; }, 45000);
     if (!ok || TV.err) { const e = new Error('tv'); e.code = TV.err; throw e; }
     if (tv.classList.contains('on')) { TV.show(false); base(0, 'Getting ready', ''); }
-    await A.hold(3200); // the player shows its title at first. Wait, out of sight, until it is gone
+    await until(() => performance.now() - TV.since > 3200, 4000); // the player shows its title at first. Wait, out of sight, until it is gone
     for (const s of list) {
       const [f, a, hit] = s.m, L = Math.min(lead, hit - a - .6), cut = hit - L, P = spots(s), good = key(s);
       base(n, `${n + 1} of ${N}`, ASK(s)); TV.speed(1); TV.go(a - .5);
