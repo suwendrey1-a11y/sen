@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><title>cuts</title><meta name="robots" content="noindex"><p id="s">working</p><pre id="o" style="white-space:pre-wrap;font:12px monospace"></pre><video id="v" muted playsinline style="width:320px"></video>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script><script>
+const [id,a,b,rate]=decodeURIComponent(location.search.slice(1)).split('|'),v=document.getElementById('v'),s=document.getElementById('s'),o=document.getElementById('o');
+const h=new Hls({maxBufferLength:60,startPosition:+a});h.loadSource(`https://play.videodb.io/v1/${id}.m3u8`);h.attachMedia(v);
+const c=document.createElement('canvas');c.width=32;c.height=18;const x=c.getContext('2d',{willReadFrequently:true});let p=null,pt=0,out=[],n=0;
+v.onloadedmetadata=()=>{v.currentTime=+a;v.playbackRate=+rate;v.play()};
+const f=(_,m)=>{const t=m.mediaTime;x.drawImage(v,0,0,32,18);const d=x.getImageData(0,0,32,18).data;n++;if(p){let q=0;for(let i=0;i<d.length;i+=4)q+=Math.abs(d[i]-p[i])+Math.abs(d[i+1]-p[i+1])+Math.abs(d[i+2]-p[i+2]);q/=576*3;if(q>21&&t-pt<1)out.push(t.toFixed(1))}p=d;pt=t;s.textContent='at '+t.toFixed(0)+' frames '+n;if(t>=+b||v.ended){v.pause();o.textContent=out.join(' ');s.textContent='finished '+n+' frames'}else v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f)</script>
