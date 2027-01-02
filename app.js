@@ -16,7 +16,7 @@ const PIC = (b => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, `<svg
   gates: '<circle cx="15" cy="15" r="11"/><circle cx="45" cy="15" r="12.7" fill="currentColor" stroke="none"/><circle cx="15" cy="45" r="11"/><circle cx="45" cy="45" r="11"/>',
   palus: '<path d="M30 12V44" stroke-width="7"/><circle cx="30" cy="9" r="7.5" fill="currentColor" stroke="none"/><circle cx="11" cy="23" r="6.5"/><circle cx="49" cy="23" r="6.5"/><circle cx="30" cy="50" r="8"/>',
   last: '<circle cx="30" cy="30" r="25"/><path d="M30 30V5A25 25 0 1 1 8.3 42.5Z" fill="currentColor" stroke="none"/>',
-  clip: '<path d="M5 9H27V51H5Z"/><path d="M33 7.3H56.7V52.7H33Z" fill="currentColor" stroke="none"/>',
+  clip: '<path fill-rule="evenodd" d="M19 41V33C12 32 7 27 7 21C7 16 10 13 14 13C16 13 18 14 19 15C21 8 27 4 35 4C46 4 53 11 53 21C53 29 50 35 47 41ZM29 13.5V31.5L44 22.5Z" fill="currentColor" stroke="none"/><rect x="19" y="45" width="28" height="11" rx="3" fill="currentColor" stroke="none"/>',
 });
 const IDS = Object.keys(AREAS), DAILY = ['spark', 'gates', 'palus', 'clip'];
 const PER_WEEK = 3, LAG0 = 58;
