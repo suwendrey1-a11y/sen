@@ -1,7 +1,8 @@
 'use strict';
-/* Read the fight. Every clip comes from another fight on the list, at a random moment, so no two rounds are the same.
-   Most clips were never marked by anyone: the app stops the clip, you call it, then you look again slowly and say what came first.
-   Two clips a round come from moments that were marked frame by frame, so there the app gives the answer itself. */
+/* Read the fight. Ten calls in two parts.
+   Warm-up: four moments that were marked picture by picture, at half speed. The app knows the answer and shows the sign.
+   Real fights: two fights from the list, at full speed. You call a strike before it lands, then look back slowly.
+   One video is loaded per part, because YouTube can put an ad in front of every new video. */
 const BANK = [
   ['ibihom7ORy8', 'Shiro vs Koki Osaki', 'RISE Eldorado 2026'], ['9uszErwJTvI', 'Nadaka vs Songchainoi', 'ONE Samurai 1'], ['fY8VoyJSrs0', 'Tenshin vs Rodtang', 'RISE 125'],
   ['VOYP0TpBVy8', 'Shiro vs Koki Osaki, first fight', 'RISE World Series 2022'], ['2xSNn0r-ooI', 'Nadaka vs Ishikawa', 'RIZIN 31'], ['AyVOm4aMUJc', 'Tenshin vs Suakim', 'KNOCK OUT'],
@@ -83,16 +84,18 @@ const KNOWN = [
   H(67, 3128.95, 3129.5, 3129.7, 'R', 'H', [.20, .67], ['Red', 'Black'], 'He has the other man on the ropes.', 'On the ropes, step to the side first.'),
 ];
 const used = () => local.get('used', {});
-/* Ten clips: the fights you have seen least come first, in a new order every time. */
-const todaysClips = (n = 10) => {
-  const u = used(), gone = local.get('blocked', []), mix = shuffle([...BANK]).filter(f => !gone.includes(f[0])).sort((a, b) => (u[a[0]] || 0) - (u[b[0]] || 0)).map(f => ({ id: f[0], name: f[1], ev: f[2] }));
-  const k = shuffle([...KNOWN]).sort((a, b) => (u['k' + a.h] || 0) - (u['k' + b.h] || 0)).slice(0, 2).map(m => ({ id: FILM, name: `${m.c[0]} vs ${m.c[1]}`, ev: 'ONE Friday Fights', m, at: m.a - 6 }));
-  const list = [...mix.slice(0, n - 2), ...k], first = list.shift(); // never start with a marked one
-  return Object.assign([first, ...shuffle(list)], { spare: mix.slice(n - 2) });
+/* The moments and fights you have seen least come first, so every fight on the list gets its turn. */
+const todaysClips = () => {
+  const u = used(), gone = local.get('blocked', []);
+  return {
+    warm: shuffle(KNOWN.filter(m => m.h - .35 - m.a >= .6)).sort((a, b) => (u['k' + a.h] || 0) - (u['k' + b.h] || 0)).slice(0, 4).sort((a, b) => a.h - b.h),
+    fights: shuffle([...BANK]).filter(f => !gone.includes(f[0])).sort((a, b) => (u[a[0]] || 0) - (u[b[0]] || 0)).map(f => ({ id: f[0], name: f[1], ev: f[2] })),
+  };
 };
 
 /* The official YouTube player. It is never covered: between moments the whole player is put away.
-   It does not react to touch, because a touch is what brings up YouTube's own pause button. */
+   While a video loads it is in plain sight and can be touched, because YouTube may show an ad there first.
+   During a clip it does not react to touch, because a touch is what brings up YouTube's own pause button. */
 const TV = (() => {
   const T = { p: null, state: -1, err: 0, rate: 1, since: 0 }; let ready = null, c0 = -1, w0 = 0;
   T.load = () => ready ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ready = null; no(new Error('tv')); }; document.head.append(s); setTimeout(() => window.YT?.Player || (ready = null, no(new Error('tv'))), 12000); });
@@ -109,75 +112,106 @@ const TV = (() => {
   T.go = t => { T.p.seekTo(Math.max(0, t), true); if (T.state !== 1) T.p.playVideo(); };
   /* Next fight in the same player. */
   T.swap = async (id, start) => { if (!T.p || T.dead) return T.open(id, start); T.state = -1; T.err = 0; T.since = 0; c0 = -1; T.p.loadVideoById({ videoId: id, startSeconds: Math.max(0, Math.floor(start)) }); T.p.mute(); };
-  /* Get the first fight ready, out of sight, while the game is being explained. */
-  T.warm = () => { T.list = todaysClips(); return T.opening ||= T.open(T.list[0].id, T.list[0].at ?? 60).catch(() => { }).finally(() => { T.opening = null; }); };
   T.show = on => { $('#tv').classList.toggle('on', on); $('#quit').classList.toggle('away', on); };
   T.close = () => { try { T.p?.destroy(); } catch (e) { } T.p = null; c0 = -1; T.since = 0; $('#tv').innerHTML = ''; T.show(false); };
   return T;
 })();
 
 
-Games.clip = async (N = 10) => {
-  const A = Arena, c = A.c, tv = $('#tv'), pre = $('#pre'), say = $('#say'), pads = $('#pads'), tall = A.H > A.W, PRE = 1, TIME = 2500;
-  const list = TV.list || todaysClips(), spare = list.spare || []; TV.list = null;
+const LESSON = '<div class="lesson"><b>What to look for</b><p><b>Kick or knee:</b> the hip turns, the knee lifts, or he leans back.</p><p><b>Punch:</b> his weight goes forward, or he steps in.</p><p>Rest your eyes on the chest, not on the gloves.</p></div>';
+Games.clip = async (WARM = 4, CALLS = 3, FIGHTS = 2) => {
+  const A = Arena, c = A.c, tv = $('#tv'), pre = $('#pre'), say = $('#say'), pads = $('#pads'), tall = A.H > A.W, TIME = 4000, N = WARM + CALLS * FIGHTS, { warm, fights } = todaysClips();
   const until = async (f, ms) => { const t0 = await A.frame(); for (let t = t0; !f(); t = await A.frame()) if (t - t0 > ms) return false; return true; };
-  /* One screen that never changes: what to do on top, the picture, your five answers. */
+  /* One screen that never changes: what to do on top, the picture, your answers. */
   const headH = tall ? 118 : 92, padH = tall ? Math.min(290, A.H * .3) : Math.min(196, A.H * .25), side = tall ? 12 : 24, top = tall ? Math.max(62, (A.H - headH - padH - 14 - A.W * 9 / 16) * .45) : 8;
   const w = Math.min(A.W - (tall ? 0 : 48), (A.H - top - headH - padH - 36) * 16 / 9), h = w * 9 / 16, x0 = (A.W - w) / 2, y0 = top + headH + 8, pw = tall ? A.W - 2 * side : Math.max(w, 680), px = (A.W - pw) / 2, py = y0 + h + 14;
   const put = (e, o) => Object.assign(e.style, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v + 'px'])));
   for (const e of [tv, pre]) put(e, { left: x0, top: y0, width: w, height: h });
   put(say, { left: px, top, width: pw, height: headH }); put(pads, { left: px, top: py, width: pw, height: padH });
-  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 16); c.fillStyle = '#0a0d0c'; c.fill(); };
+  let n = 0, right = 0, man = 0, easy = 0, live = 0, liveN = 0, err = 0; const rts = [], vids = [], bad = [];
+  const base = () => { A.prog = n / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 16); c.fillStyle = '#0a0d0c'; c.fill(); };
   const html = (e, x) => { if (e.dataset.h === x) return; e.dataset.h = x; e.innerHTML = x; e.hidden = !x; };
-  /* mode: wait (nothing to do), watch, now (choose, the clock runs), ask (say what came first, no clock) */
+  /* mode: wait (nothing to do), watch, now (choose, the clock runs), live (touch any time), ask (no clock) */
   const step = (mode, big, small = '') => { html(say, `<div><h2>${big}</h2><p>${small || '&nbsp;'}</p></div>${mode === 'now' ? `<i style="animation-duration:${TIME}ms"></i>` : ''}`); say.className = pads.className = mode; };
-  const ID = ['Left hand', 'Left kick', 'Right hand', 'Right kick', 'Nothing'];
-  html(pads, '<section><b>Left fighter</b><div>Hand</div><div>Kick</div></section><section><b>Right fighter</b><div>Hand</div><div>Kick</div></section><div class="none">No strike, or no fighting here</div>');
-  const P = $$('div', pads), lit = (good = -1, mine = -1) => P.forEach((e, i) => { e.classList.toggle('good', i === good); e.classList.toggle('mine', i === mine && i !== good); });
+  const ID = ['left hand', 'left kick', 'right hand', 'right kick'];
+  let P = []; const names = (l, r, none = '') => { html(pads, `<section><b>${l}</b><div>Hand</div><div>Kick</div></section><section><b>${r}</b><div>Hand</div><div>Kick</div></section><div class="none">${none}</div>`); P = $$('div', pads); };
+  const lit = (good = -1, mine = -1) => P.forEach((e, i) => { e.classList.toggle('good', i === good); e.classList.toggle('mine', i === mine && i !== good); });
   const at = k => P.findIndex(e => { const r = e.getBoundingClientRect(); return k.x >= r.left - 6 && k.x <= r.right + 6 && k.y >= r.top - 6 && k.y <= r.bottom + 6; });
-  const touch = async (max, last) => { A.clear(); const t0 = await A.frame(); A.cue = { clip: last === 5 ? 'ask' : 'now', pads: P.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), t0 }; try { for (let t = t0; t - t0 < max; t = await A.frame()) { const k = A.take('d'); if (!k) continue; const i = at(k); if (i >= 0 && i < last) return { i, rt: k.t - t0 - A.lag }; } return null; } finally { A.cue = null; } };
-  const reach = async (t, ms = 20000) => { if (!await until(() => TV.err || TV.now() >= t, ms) || TV.err) throw new Error('clip'); };
-  const jump = async (t, lead = PRE) => { TV.go(t - lead); if (!await until(() => { const n = TV.state === 1 ? TV.now() : -9; return TV.err || n >= t - lead - .7 && n < t + 1.5; }, 15000) || TV.err) throw new Error('clip'); await reach(t); };
-
-  let n = 0, right = 0, man = 0, late = 0, skip = 0, fails = 0, err = 0; const rts = [], vids = [], bad = [];
-  tv.hidden = false; say.dataset.h = pre.dataset.h = ''; say.hidden = pre.hidden = true; lit();
-  const close = f => { const u = used(), k = f.m ? 'k' + f.m.h : f.id; u[k] = (u[k] || 0) + 1; local.put('used', u); vids.push(f.id); };
+  const cue = kind => { A.cue = { clip: kind, pads: P.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), t0: performance.now() }; };
+  const touch = async (kind, max, last) => { A.clear(); const t0 = await A.frame(); cue(kind); try { for (let t = t0; t - t0 < max; t = await A.frame()) { const k = A.take('d'); if (!k) continue; const i = at(k); if (i >= 0 && i < last) return { i, rt: k.t - t0 - A.lag }; } return null; } finally { A.cue = null; } };
+  const fail = () => { err = TV.err || err; return new Error('clip'); };
+  /* If YouTube stops for an ad or for loading, the player comes into sight instead of leaving you with a black box. */
+  const stalled = async (f, ms) => {
+    if (await until(() => TV.err || f(), 1800) && !TV.err) return; if (TV.err) throw fail();
+    step('wait', 'One moment', 'YouTube is loading or showing an ad.'); tv.classList.add('tap'); TV.show(true);
+    const ok = await until(() => TV.err || f(), ms); tv.classList.remove('tap'); TV.show(false); if (!ok || TV.err) throw fail();
+  };
+  const reach = async t => { if (!await until(() => TV.err || TV.now() >= t, 25000) || TV.err) throw fail(); };
+  const jump = async (t, lead = .8) => { const from = Math.max(0, t - lead); TV.speed(1); TV.go(from); const t0 = performance.now(); await stalled(() => performance.now() - t0 > 120 && TV.state === 1 && TV.now() >= from - .7 && TV.now() < t + 1.5, 45000); await reach(t); };
+  /* Load a video in plain sight. The lesson fills the waiting time. */
+  const load = async (id, start, title, swap) => {
+    base(); html(pre, ''); html(pads, LESSON); step('wait', title, 'Loading. YouTube may show an ad first: press Skip when you can.');
+    tv.classList.add('tap'); TV.show(true); $('#quit').classList.remove('away');
+    try {
+      if (TV.p) await TV.swap(id, start(300)); else await TV.open(id, start(300));
+      if (!await until(() => TV.err || TV.state === 1 && TV.p.getCurrentTime() > .2, swap ? 40000 : 60000) || TV.err) throw fail();
+    } catch (e) { if (e.message === 'tv') throw fail(); throw e; } finally { tv.classList.remove('tap'); TV.show(false); }
+    await until(() => performance.now() - TV.since > 2600, 4000); // YouTube's own title goes away first
+  };
+  const close = k => { const u = used(); u[k] = (u[k] || 0) + 1; local.put('used', u); };
+  tv.hidden = false; say.dataset.h = pre.dataset.h = pads.dataset.h = ''; say.hidden = pre.hidden = true;
   try {
-    for (let i = 0; n < N && list.length; i++) {
-      const f = list.shift(); base(n); lit(); html(pre, `<div class="next"><small>Fight ${n + 1} of ${N}</small><b>${esc(f.name)}</b><span>${esc(f.ev)}</span></div>`);
-      step('wait', 'Get ready', 'Watch both fighters. The clip will stop.');
+    /* ---- part 1: the app knows the answer ---- */
+    try {
+      await load(FILM, () => Math.max(0, warm[0].a - 4), 'Part 1. Slow warm-up');
+      for (const m of warm) {
+        const T = m.h - .35, g = (m.s === 'R' ? 2 : 0) + (m.w === 'G' ? 1 : 0), side = i => `${i ? 'Right' : 'Left'}, ${/hair/.test(m.c[i]) ? m.c[i].toLowerCase() : m.c[i].toLowerCase() + ' shorts'}`;
+        base(); names(side(0), side(1)); lit(); html(pre, `<div class="next"><small>Warm-up ${n + 1} of ${WARM}, half speed</small><b>${side(0).split(', ')[1]} against ${side(1).split(', ')[1]}</b><span>The picture stops just before one of them strikes.</span></div>`);
+        step('wait', 'Get ready', 'Who strikes first, and with what?'); await A.hold(1700); await jump(m.a); TV.speed(.5); html(pre, ''); step('watch', 'Watch', 'Who strikes first, and with what?'); TV.show(true); await reach(T); TV.show(false);
+        base(); html(pre, '<div class="q">?</div>'); step('now', 'Choose now', 'Who strikes first, and with what?'); if (A.audio()?.state === 'running') A.tone(740, 90, .25);
+        const a = await touch('now', TIME, 4), yes = a?.i === g; n++; if (a) { rts.push(a.rt); if (a.i >> 1 === g >> 1) man++; } if (yes) { right++; easy++; }
+        /* the answer, with the sign, while you see it again */
+        html(pre, ''); base(); lit(g, a ? a.i : -1); await jump(m.a); TV.speed(.5); lit(g, a ? a.i : -1); step(yes ? 'yes' : 'wait', `${yes ? 'Correct' : a ? 'It was' : 'Too late. It was'}${yes ? ': ' : ' the '}${ID[g]}`, `The sign: ${m.sign}`); TV.show(true); await reach(m.h + .75); TV.show(false); TV.speed(1);
+        close('k' + m.h); html(pre, `<div class="next"><small>Remember</small><b>${m.next}</b></div>`); await A.hold(3200);
+      }
+      vids.push(FILM);
+    } catch (e) { if (e.message !== 'clip') throw e; TV.show(false); }
+    /* ---- part 2: full speed, your call ---- */
+    for (let f = 0, tries = 0; f < FIGHTS && fights.length; ) {
+      const F = fights.shift(); let calls = 0;
       try {
-        /* 1. load, out of sight, until the player has put its own title away */
-        if (i) await TV.swap(f.id, f.at ?? 60); else { if (TV.opening) await TV.opening; if (!TV.p) await TV.open(f.id, f.at ?? 60); }
-        const t0 = performance.now(), plays = () => TV.err || TV.state === 1 && TV.p.getCurrentTime() > .2;
-        if (!await until(plays, 7000)) { html(pre, ''); TV.show(true); tv.classList.add('tap'); step('wait', 'Touch the picture to start it', 'Your phone wants one touch first. Low Power Mode off helps.'); const ok = await until(plays, 25000); tv.classList.remove('tap'); TV.show(false); if (!ok) throw new Error('clip'); }
-        if (TV.err) throw new Error('clip');
-        const len = TV.p.getDuration() || 300, m = f.m, T = m ? m.h - .35 : len * rnd(.14, .88), from = m ? m.a : T - rnd(2.2, 4.2);
-        TV.speed(1); await until(() => performance.now() - TV.since > 2600, 4000); step('wait', 'Get ready', 'Starting now'); await jump(from); fails = 0;
-        /* 2. watch */
-        html(pre, ''); step('watch', 'Watch', 'Who is going to strike, and with what?'); TV.show(true); await reach(T); TV.show(false);
-        /* 3. choose, with the clock running */
-        base(n); html(pre, '<div class="q">?</div>'); step('now', 'Choose now', 'What comes next?'); if (A.audio()?.state === 'running') A.tone(740, 90, .25);
-        const a = await touch(TIME, 4); if (a && a.rt < FAST) { await A.say('Too soon'); list.push(f); continue; }
-        lit(-1, a ? a.i : -1); html(pre, '');
-        /* 4. look again, slowly */
-        step('watch', a ? `You said: ${ID[a.i].toLowerCase()}` : 'Too late', 'Look again, slowly. What comes first?'); await jump(T - .4); TV.speed(.5); base(n); TV.show(true); await reach(T + (m ? .75 : 1.7)); TV.show(false); TV.speed(1); base(n);
-        /* 5. the answer: from the app where it knows, from you where only your eyes know */
-        let g = m ? (m.s === 'R' ? 2 : 0) + (m.w === 'G' ? 1 : 0) : -1;
-        if (!m) { step('ask', 'What came first?', 'Touch what you saw. Take your time.'); const b = await touch(20000, 5); g = b ? b.i : 4; }
-        close(f); if (g === 4) { skip++; if (skip <= 8 && spare.length) list.push(spare.shift()); if (skip > 8) n++; step('wait', 'No strike there', 'It does not count. You get another one.'); await A.hold(900); continue; }
-        n++; const yes = a && a.i === g; if (!a) late++; else { rts.push(a.rt); if (yes) right++; if (a.i >> 1 === g >> 1) man++; }
-        lit(g, a ? a.i : -1); step(yes ? 'yes' : 'wait', yes ? 'Right call' : a ? a.i >> 1 === g >> 1 ? 'Right fighter, other weapon' : 'Not this time' : 'Too late', m ? `${m.sign} ${m.next}` : `It was the ${ID[g].toLowerCase()}.`);
-        await A.hold(m ? 4200 : 1500);
+        await load(F.id, d => d * .3, `Part 2. ${esc(F.name)}`, true); tries = 0;
+        const len = TV.p.getDuration() || 300; let pos = len * rnd(.25, .6);
+        names('Left on the screen', 'Right on the screen', 'No fighting here? Touch to skip ahead');
+        html(pre, `<div class="next"><small>Fight ${f + 1} of ${FIGHTS}, full speed</small><b>${esc(F.name)}</b><span>See a strike coming? Touch it before it lands.</span></div>`); base(); step('wait', 'Get ready', `You make ${CALLS} calls in this fight.`); await A.hold(3000);
+        while (calls < CALLS) {
+          if (pos > len * .93) pos = len * rnd(.2, .5);
+          base(); lit(); names('Left on the screen', 'Right on the screen', 'No fighting here? Touch to skip ahead'); await jump(pos); html(pre, ''); step('live', 'Call the next strike', `Touch it before it lands. Call ${calls + 1} of ${CALLS}.`); TV.show(true); $('#quit').classList.remove('away'); await A.frame(); A.clear(); cue('live');
+          let k = null, i = -1, halt = 0; const t0 = performance.now();
+          while (i < 0) {
+            const t = await A.frame(); if (TV.err) throw fail(); k = A.take('d'); if (k) i = at(k);
+            if (TV.state !== 1) { halt = halt || t; if (t - halt > 1500) tv.classList.add('tap'); if (t - halt > 45000) throw fail(); } else { halt = 0; tv.classList.remove('tap'); }
+            if (i < 0 && performance.now() - t0 > 40000) i = 4;
+          }
+          A.cue = null; tv.classList.remove('tap'); const tc = TV.now() - Math.max(0, performance.now() - k?.t || 0) / 1000;
+          if (i === 4) { TV.show(false); pos = tc + 20; step('wait', 'Skipping ahead', 'To another part of this fight.'); continue; }
+          /* let it happen, then look back slowly, with your call marked in time */
+          lit(-1, i); step('watch', `You called: ${ID[i]}`, 'Watch what happens.'); await reach(tc + .9); TV.show(false); base(); step('wait', `You called: ${ID[i]}`, 'Now slowly.'); await jump(Math.max(0, tc - .8)); TV.speed(.5); step('watch', 'Look again, slowly', 'Your call comes soon.'); TV.show(true); await reach(tc); step('yes', 'You called it here', `${ID[i][0].toUpperCase() + ID[i].slice(1)}. What comes now?`); await reach(tc + 1.3); TV.show(false); TV.speed(1); base();
+          names('Left on the screen', 'Right on the screen', 'No strike, or it had already landed'); lit(-1, i); html(pre, '<div class="next"><small>Be honest</small><b>What came right after your call?</b></div>'); step('ask', 'What came after your call?', 'Touch what you saw. No hurry.');
+          const b = await touch('ask', 30000, 5), g = b ? b.i : 4, yes = g === i; n++; calls++; liveN++; if (yes) { right++; live++; } if (g < 4 && g >> 1 === i >> 1) man++;
+          lit(g < 4 ? g : -1, i); html(pre, ''); step(yes ? 'yes' : 'wait', yes ? 'You saw it coming' : g === 4 ? 'Too early or too late' : g >> 1 === i >> 1 ? 'Correct fighter, other strike' : 'It was the other fighter', yes ? 'You called it before it landed.' : g === 4 ? 'Wait for a clear sign: hip, knee, or weight going forward.' : g >> 1 === i >> 1 ? 'Look at the hip. A kick turns it first.' : 'Keep your eyes between the two fighters.'); base(); await A.hold(2200); pos = tc + 1.3;
+        }
+        f++; close(F.id); vids.push(F.id);
       } catch (e) {
-        if (e.message !== 'clip') { if (e.message !== 'tv') throw e; }
-        TV.show(false); err = TV.err || err; if ([100, 101, 150].includes(TV.err)) bad.push(f.id); if (++fails >= 4) { const z = new Error('tv'); z.code = err; throw z; }
-        if (spare.length) list.push(spare.shift()); if (!TV.p) await TV.open(list[0].id, list[0].at ?? 60).catch(() => { });
+        if (e.message !== 'clip') throw e; TV.show(false); TV.speed(1); if ([100, 101, 150].includes(TV.err)) bad.push(F.id);
+        if (calls) { f++; close(F.id); } else if (++tries >= 3) break;
+        step('wait', 'This fight does not load', 'Trying another one.'); base(); await A.hold(900);
       }
     }
+    if (!n) { const z = new Error('tv'); z.code = err; throw z; }
     if (bad.length) local.put('blocked', [...new Set([...local.get('blocked', []), ...bad])]); // only after a round that worked, so a bad connection blocks nothing
     const seenN = Object.keys(used()).filter(k => BANK.some(f => f[0] === k)).length;
-    return pack(n ? right / n * N : null, { rts, n, acc: n ? right / n : 0, vids, why: '', tip: !n || right === n ? '' : man > right ? '<b>Work on: hand or kick.</b> You see who starts. Now look at the hips: a kick turns the hip first.' : '<b>Work on: who starts.</b> Rest your eyes on the chest, not on the gloves.',
-      sub: [['Right fighter', `${man} of ${n}`, ''], ['Time to choose', rts.length ? R(med(rts)) : null, 'ms'], ['Too late', late, ''], ['Fights you have seen', `${seenN} of ${BANK.length}`, '']] });
+    return pack(right / n * 10, { rts, n, acc: right / n, vids, why: '', tip: right === n ? '' : man > right ? '<b>Work on: hand or kick.</b> You see who starts. Now look at the hips: a kick turns the hip first.' : '<b>Work on: who starts.</b> Rest your eyes on the chest, not on the gloves.',
+      sub: [['Slow warm-up', `${easy} of ${n - liveN}`, ''], ['Real fights', `${live} of ${liveN}`, ''], ['Saw who would strike', `${man} of ${n}`, ''], ['Fights you have seen', `${seenN} of ${BANK.length}`, '']] });
   } finally { tv.classList.remove('tap'); TV.close(); tv.hidden = say.hidden = pre.hidden = pads.hidden = true; pads.dataset.h = ''; }
 };
