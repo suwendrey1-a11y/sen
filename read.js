@@ -1,16 +1,50 @@
 'use strict';
-/* Read the fight. Every moment was looked at frame by frame (about 0.1 to 0.3 s apart). Times are seconds in the official ONE Championship video.
-   a start, g the sign first shows, h first contact, s who strikes first (L/R), w H hand / G leg, x where they stand, c their shorts [left, right], t where a kick lands. */
+/* Read the fight. Every clip comes from another fight on the list, at a random moment, so no two rounds are the same.
+   Most clips were never marked by anyone: the app stops the clip, you call it, then you look again slowly and say what came first.
+   Two clips a round come from moments that were marked frame by frame, so there the app gives the answer itself. */
+const BANK = [
+  ['ibihom7ORy8', 'Shiro vs Koki Osaki', 'RISE Eldorado 2026'], ['9uszErwJTvI', 'Nadaka vs Songchainoi', 'ONE Samurai 1'], ['fY8VoyJSrs0', 'Tenshin vs Rodtang', 'RISE 125'],
+  ['VOYP0TpBVy8', 'Shiro vs Koki Osaki, first fight', 'RISE World Series 2022'], ['2xSNn0r-ooI', 'Nadaka vs Ishikawa', 'RIZIN 31'], ['AyVOm4aMUJc', 'Tenshin vs Suakim', 'KNOCK OUT'],
+  ['22DQQY374SA', 'Masahiko Suzuki vs Koki Osaki', 'RISE 174'], ['t-LtCZhE9Wo', 'Nadaka vs Petchnueng', 'RWS'], ['KspXkAV1Bjw', 'Tenshin vs Kyoji Horiguchi', 'RIZIN 13'],
+  ['THeymwC_Rkw', 'Koki Osaki vs Ryunosuke Omori', 'RISE 181'], ['_W8B0QwnWYs', 'Nadaka vs Preawpraw', 'RWS Japan'], ['nmfn_hlM6CA', 'Tenshin vs Shiro', 'RISE 2019'],
+  ['01TzZm9sbh4', 'Koki Osaki vs Ryoga Terayama', 'RISE 165'], ['rfFnlBpe38I', 'Nadaka vs Har Ling Om', 'ONE kickboxing'], ['u8HvscJX0Tc', 'Tenshin vs Yuta Murakoshi', 'RISE 105'],
+  ['02iCk4urnzs', 'Koki Osaki vs Ryoga Terayama 2', 'RISE 168'], ['W8sO_DCbPUw', 'Nadaka vs Jomhod', 'RWS'], ['zi9_pEgzamE', 'Tenshin vs Yuta Murakoshi 2', 'RISE 2016'],
+  ['49U_CiRQq7o', 'Koki Osaki vs Yugo Kato', 'RISE World Series 2023'], ['v19iTPQIZnI', 'Nadaka vs Bandasak', 'Super RIZIN'], ['vnm55ZMxOYw', 'Tenshin vs Suakim 2', 'RISE 2019'],
+  ['zIm1imXdSn8', 'Koki Osaki vs Yugo Kato, first fight', 'No Kick No Life'], ['z7sXsPhGeyc', 'Nadaka vs Patakhin', 'RWS'], ['eZqAQrnZVb0', 'Tenshin vs Federico Roma', 'RISE 2019'],
+  ['KU0wEWP6kX0', 'Seiki Ueyama vs Koki Osaki', 'RISE 2022'], ['Ar5DiQsZi5o', 'Nadaka vs Rungwittaya', 'RWS'], ['dghCDJEhX5Q', 'Tenshin vs Taiki Naito', 'RISE 2018'],
+  ['LaBntxb0VLo', 'Koki Osaki vs Witthikorn', 'RISE 193'], ['Jq0BnRU6R9Q', 'Nadaka vs Rifdean Masdor', 'ONE Samurai 4'], ['MT3LN7wzqMc', 'Tenshin vs Taiki Naito, first fight', 'BLADE 2'],
+  ['G6VOLw5ii3Q', 'Koki Osaki vs Djillali Kharroubi', 'RISE 191'], ['6CSYeqTFeFw', 'Nadaka vs Kevin Martinez', 'RWS'], ['INNDeyXzecs', 'Tenshin vs Manolis Kallistis', 'RISE 2016'],
+  ['nRjj31UZRpg', 'Koki Osaki vs Keisuke Monguchi', 'RISE 2025'], ['vl5zS2L01YQ', 'Nadaka vs Bakchoei', 'Shoot Boxing'], ['8HzdJ3F-AYE', 'Tenshin vs Ignacio Capllonch', 'RISE 2017'],
+  ['9CfBk--tE7o', 'Koki Osaki vs Yodbuadang', 'RISE 178'], ['ULs8_6L6bOM', 'Nadaka vs Chikai', 'RIZIN 29'], ['ALFCsCaEfzo', 'Tenshin vs Ryan Sheehan', 'RISE 2017'],
+  ['oQ-64NxvYZU', 'Koki Osaki vs Tatsuto', 'RISE 156'], ['94Hl3R8ZzFQ', 'Nadaka vs Songchainoi, first fight', 'BOM'], ['IQRVEnwqors', 'Tenshin vs Yukinori Ogasawara', 'BLADE 2'],
+  ['PoZmnl1so8Q', 'Koki Osaki vs Azusa Kaneko', 'RISE 2021'], ['Wk3J5_xZzdw', 'Nadaka vs Chokdee', 'BOM, 52 kg'], ['HMy0IYuzIXc', 'Tenshin vs Makoto Kushima', 'RISE 2014'],
+  ['eKlxNgUyKCA', 'Koki Osaki vs Jin Mandokoro', 'RISE 2019'], ['DbCE8548IHQ', 'Nadaka vs Phetanuwat', 'WBC Diamond title fight'], ['Ml6oRCvqqqE', 'Tenshin vs Mike Alamos', 'RISE 2015'],
+  ['YE7M5SCQ_HM', 'Koki Osaki vs Kyosuke', 'RISE 2021'], ['8mY2wrkfmEY', 'Nadaka vs Bohn Ponlek', 'BOM 49'], ['H8ckE8IQim0', 'Tenshin vs Amnat Ruenroeng', 'KNOCK OUT'],
+  ['L955N4x6uBY', 'Petchsila vs Koki Osaki', 'RWS'], ['rHqi4g4hyy8', 'Nadaka vs Chondan', 'BOM'], ['qar4utWZXKs', 'Superbon vs Marat Grigorian', 'ONE title fight, 70 kg'],
+  ['WT-n55kyjyA', 'Koki Osaki vs Chaitone', 'RWS'], ['kHuvvoAc1Yo', 'Nadaka vs Kuryu', 'BOM, 51 kg'], ['4HJzNciC4Og', 'Tenshin vs Wanchalong', 'KNOCK OUT'],
+  ['XpkaCG8OQNM', 'Koki Osaki vs Tane Yoshiho', 'KNOCK OUT 2019'], ['Klg15Cbs5nc', 'Nadaka, ONE debut', 'ONE Friday Fights'], ['btpFNL_8NRw', 'Superbon vs Chingiz Allazov', 'ONE title fight, 70 kg'],
+  ['kOd1m7lZ9b4', 'Koki Osaki vs Tane Yoshiho, first fight', 'KNOCK OUT'], ['Lz9N8MutJSI', 'Tenshin vs Yuta Hamamoto', 'RIZIN 2017'], ['oXY6tNB57wI', 'Nadaka vs Hamada Azmani', 'ONE'],
+  ['kbTkCII399s', 'Koki Osaki vs Takumi Hamada', 'KNOCK OUT x REBELS'], ['8K2T6vM2j_0', 'Superbon vs Marat Grigorian 2', 'ONE title fight, 70 kg'], ['8_wIJU6pyVg', 'Tenshin vs Yusaku Nakamura', 'RIZIN 10'],
+  ['xCAjuTCshuQ', 'Kaito Wor Wanchai vs Koki Osaki', 'BOM title final, 53.5 kg'], ['CUp5JKazoSY', 'Nadaka vs Yushin', 'RIZIN 22'], ['YYWu-p0qVz0', 'Superbon vs Tayfun Ozcan', 'ONE, 70 kg'],
+  ['GcIcX4GI0Uc', 'Tenshin vs Fritz Biagtan', 'RIZIN 15'], ['M7UU74riCmE', 'Koki Osaki vs Sanchai', 'BOM'], ['uSfp13wwLYY', 'Nadaka vs Petchmalai', 'RIZIN 26'],
+  ['56UwWipmsnA', 'Superbon vs Sitthichai', 'ONE, 70 kg'], ['slWpz88OMok', 'Tenshin vs Martin Blanco', 'RIZIN 16'], ['05cbKP1sEnM', 'Koki Osaki vs Koudai', 'Hoost Cup title fight'],
+  ['bKHVGs6mBDY', 'Nadaka vs Choosap', 'RWS'], ['3QFizDkF4is', 'Petchpanomrung vs Kento Haraguchi', 'RISE, 65 kg'], ['ZEwlrIzOLeU', 'Chingiz Allazov vs Sitthichai', 'ONE Grand Prix final'],
+  ['zigDeK0chMg', 'Daniel Rodriguez vs Rittewada', 'RWS'], ['6e2VviSZHpE', 'Littewada vs Yodpanomrung', 'CH7 title, 140 lb'], ['TouE6R9IvxY', 'Ahmad Chikh Mousa vs Karapiperis', 'IFP 5'],
+  ['VVQwVmkA75Y', 'Aziz Kallah vs Tayfun Ozcan', 'Enfusion'], ['O0I8wy9wKE0', 'Buakaw vs Han Wenbao', 'RWS'], ['3C3931e3DIM', 'Samart vs Ballantine', 'Classic'],
+  ['ie4mEicUrxA', 'Mohammed Boutasaa vs Han Wenbao', 'IFP 5'], ['GpqaTDgUvgo', 'Zouggary vs Verdonk', 'Enfusion title fight'], ['47RjyUGNOJQ', 'Yothin vs Chaila', 'RWS'],
+  ['_IRyf7AS4e4', 'El Fanoui vs Abaji', 'IFP 5, 61 kg'], ['7nsu20_FQzk', 'Buakaw vs Nayanesh Ayman', 'RWS'], ['N6oCFv2VFIU', 'Enriko Kehl vs Ji Longteng', 'IFP 5'],
+  ['M2hHlZ0e7y8', 'Samart vs Wang Jan Noy', 'Classic'], ['lOuwyiVCqnw', 'Chiabkard vs Narak', 'RWS'], ['Wq9Nb2ulyEI', 'Mongkutpetch vs Duangdawnoi', 'RWS'],
+  ['vt7t4F9EKg0', 'Haggerty vs Wei Rui', 'ONE 171 title fight'], ['cFGyRUkA96I', 'Haggerty vs Hiroki Akimoto', 'ONE Samurai 4 title fight'], ['DiE9BnDDDv8', 'Rantaro vs Kakeru', 'RISE West 33'],
+  ['LqJaANlplXo', 'Seiji Maruyama vs Yusei Hori', 'RISE West 33'], ['4NItZfPFT7U', 'Taichi Kikuchi vs Ginji', 'RISE West 33'], ['gnIoN9Cy57Y', 'Kaito Takao vs Makoto Miyamoto', 'RISE West 33'],
+  ['jXLL7u5GCOA', 'Yuki Nakahara vs Shogo Hidaka', 'RISE West 33'], ['4kQbiJBC6Hs', 'Ryoya Ito vs Tsubasa', 'RISE 193'], ['6VoKJE8IwKY', 'Yuu vs Tomoya Aoki', 'RISE 144'],
+  ['rnvo9KsMG6k', 'Kaipa vs Chankrit', 'RWS'], ['gOF5Eqn_CXY', 'Marie Ruumet vs Zaidania', 'RWS title fight'], ['NAwFrV2F_po', 'Marie Ruumet vs Desiree Wodicker', 'RWS'],
+  ['hr8uCSxdOnU', 'Donye Andriessen vs Emmanuel Cardenas', 'IFP 5'], ['WBWOreoSIbg', 'Emanuel Cardenas vs Marco Mohr', 'IFP 4 semi-final']
+];
 const FILM = 'IEt5yM9wv_g';
 const SHORTS = { Blue: '#6f97c2', Red: '#c0636b', White: '#e6ece9', Black: '#3b494b', Yellow: '#d2ae57', Purple: '#9480bd', Green: '#62a07b', Pink: '#cf7fa0', Grey: '#98a5a6', 'Dark hair': '#4a3d38', 'Red hair': '#b5704a' };
-const id = h => 'f' + Math.round(h * 100);
-/* A strike comes. Touch the man who starts it. */
-const H = (f, a, g, h, s, w, x, c, sign, next, t) => ({ id: id(h), k: 'live', f, a, g, h, s, w, x, c, sign, next, t });
-/* Nothing comes. Keep your hand still. */
-const Q = (f, a, b, c, x) => ({ id: 'q' + Math.round(a * 100), k: 'quiet', f, a, h: b, c, x });
-/* One man attacks. What does the other do? Blocks (B) or hits back (C). by = who attacks, who = who answers */
-const D = (f, a, h, by, who, does, d, sign, next) => ({ id: 'd' + Math.round(h * 100), k: 'def', f, a, h, by, who, does, d, sign, next });
-const MOMENTS = [
+/* a start, h first contact, s who strikes first (L/R), w H hand / G leg */
+const H = (f, a, g, h, s, w, x, c, sign, next) => ({ a, h, s, w, c, sign, next });
+const KNOWN = [
   H(51, 67, 67.6, 67.95, 'L', 'G', [.33, .55], ['White', 'Red'], 'His arm swings back first.', 'Arm swings back: the leg follows on that side.', 'h'),
   H(52, 115.6, 116.6, 117, 'L', 'G', [.24, .48], ['Pink', 'White'], 'He dips, then springs in with the knee.', 'A sudden dip close by means a knee. Frame or step back.'),
   H(1, 146.7, 147.85, 148.25, 'R', 'H', [.40, .62], ['Blue', 'Red'], 'One more step and he is in range.', 'When he takes the last step, move or hit first.'),
@@ -47,47 +81,14 @@ const MOMENTS = [
   H(65, 2982.2, 2982.9, 2983.15, 'R', 'H', [.45, .66], ['White', 'Red'], 'He lifts the elbow before he throws.', 'Elbow comes up first. Cover and turn.'),
   H(66, 3089.75, 3090.3, 3090.6, 'R', 'G', [.35, .74], ['Black', 'Red'], 'Near the ropes, the knee rises straight up.', 'Knee straight up: a push kick is coming.', 'b'),
   H(67, 3128.95, 3129.5, 3129.7, 'R', 'H', [.20, .67], ['Red', 'Black'], 'He has the other man on the ropes.', 'On the ropes, step to the side first.'),
-
-  Q(68, 347.55, 349.55, ['White', 'Yellow'], [.34, .62]),
-  Q(56, 874, 875.1, ['Pink', 'White'], [.42, .60]),
-  Q(69, 903.95, 904.95, ['White', 'Red'], [.34, .54]),
-  Q(18, 1226.75, 1228, ['Red', 'White'], [.34, .70]),
-  Q(58, 1578.05, 1578.95, ['Black', 'Purple'], [.33, .68]),
-  Q(70, 1713.55, 1714.65, ['Green', 'Blue'], [.38, .70]),
-  Q(27, 1739, 1740.5, ['Purple', 'Red'], [.32, .62]),
-  Q(34, 2154.95, 2156.25, ['Black', 'Red'], [.25, .70]),
-  Q(38, 2377.6, 2378.6, ['Red', 'White'], [.25, .62]),
-  Q(71, 2807.6, 2808.6, ['Yellow', 'Red'], [.32, .52]),
-  Q(64, 2886.95, 2888.45, ['Red', 'Black'], [.20, .72]),
-
-  D(8, 527.7, 528.95, 'Purple', 'Red', 'punches', 'C', 'Purple is still close. His hands are out.', 'Cover, then hit back at once.'),
-  D(10, 560, 561.3, 'Purple', 'White', 'reaches', 'C', 'White stays on both feet.', 'His reach is your opening.'),
-  D(14, 697.6, 699.6, 'Purple', 'White', 'reaches', 'C', 'A reaching arm is not a guarding arm.', 'When his hand leaves his chin, go over it.'),
-  D(20, 1349.6, 1351.7, 'Yellow', 'White', 'kicks', 'C', 'On one leg you cannot step away.', 'His kick is your moment to step in.'),
-  D(23, 1460.7, 1462.05, 'Red', 'White', 'punches', 'C', 'Red leaves his chin open.', 'The best time to hit is right after he does.'),
-  D(29, 1819.6, 1820.65, 'Black', 'White', 'reaches', 'C', 'The long arm pulls Black forward.', 'A long reach means a short way to his chin.'),
-  D(37, 2333.5, 2335.35, 'Blue', 'Purple', 'swings wide', 'C', 'The straight way is shorter.', 'When he swings wide, go through the middle.'),
-  D(38, 2380.5, 2381.8, 'White', 'Red', 'reaches', 'C', 'Red takes his head off the line.', 'Slip and hit together.'),
-  D(9, 539.8, 541, 'Purple', 'Black', 'kicks', 'B', 'The arm drop gave Black time.', 'You see the hip, you get your arms up.'),
-  D(27, 1736, 1738.4, 'Red', 'Purple', 'kicks', 'B', 'Purple saw the arm swing back.', 'Arm swings back: close your side.'),
-  D(27, 1739.9, 1741.75, 'Purple', 'Red', 'steps in and punches', 'B', 'The measuring hand warned Red.', 'A good block is the start. The next one is coming.'),
 ];
-const cap = s => s[0].toUpperCase() + s.slice(1);
-/* What you have seen and missed so far, from your own saved sessions. */
-const readLog = () => { const l = {}; for (const s of S.sessions) for (const g of s.games || []) if (g.g === 'fight') for (const [i, q, ok] of g.seen || []) { const e = l[i + q] ||= { last: 0, ok: 1 }; e.last = s.ts; e.ok = ok; } return l; };
-/* Today's fifteen: 8 strikes, 3 where nothing comes, 2 kicks to place, 2 defences.
-   What you missed comes back first, then what you have not seen, then what you saw longest ago. The order is mixed, so you can never know what is next. */
-const todaysScenes = () => {
-  const log = readLog(), out = [], f = {}, seed = new Date().getDate();
-  const take = (q, l, n) => {
-    const r = l.map((m, i) => ({ m, q, e: log[m.id + q], i: (i * 7 + seed) % l.length })).sort((a, b) => (a.e && !a.e.ok ? 0 : 1) - (b.e && !b.e.ok ? 0 : 1) || (a.e?.last || 0) - (b.e?.last || 0) || a.i - b.i);
-    for (const strict of [1, 0]) for (const s of r) { if (n < 1) return; if (out.includes(s) || out.some(o => Math.abs(o.m.h - s.m.h) < 1.3) || strict && (f[s.m.f] || 0) >= (q === 'quiet' ? 2 : 1)) continue; f[s.m.f] = (f[s.m.f] || 0) + 1; s.back = !!s.e && !s.e.ok; out.push(s); n--; }
-  };
-  const block = MOMENTS.filter(m => m.d === 'B'), hit = MOMENTS.filter(m => m.d === 'C');
-  take('def', block, 1); take('def', hit, 1); take('where', MOMENTS.filter(m => m.t && m.t !== 'b'), 1); take('where', MOMENTS.filter(m => m.t), 1); take('quiet', MOMENTS.filter(m => m.k === 'quiet'), 3); take('live', MOMENTS.filter(m => m.k === 'live'), 8);
-  /* mixed, but it starts with a live strike and never gives two of the other kinds in a row */
-  for (let i = 0; i < 400; i++) { shuffle(out); if (out[0].q === 'live' && out.every((s, k) => !k || s.q === 'live' || s.q !== out[k - 1].q)) break; }
-  return out;
+const used = () => local.get('used', {});
+/* Ten clips: the fights you have seen least come first, in a new order every time. */
+const todaysClips = (n = 10) => {
+  const u = used(), gone = local.get('blocked', []), mix = shuffle([...BANK]).filter(f => !gone.includes(f[0])).sort((a, b) => (u[a[0]] || 0) - (u[b[0]] || 0)).map(f => ({ id: f[0], name: f[1], ev: f[2] }));
+  const k = shuffle([...KNOWN]).sort((a, b) => (u['k' + a.h] || 0) - (u['k' + b.h] || 0)).slice(0, 2).map(m => ({ id: FILM, name: `${m.c[0]} vs ${m.c[1]}`, ev: 'ONE Friday Fights', m, at: m.a - 6 }));
+  const list = [...mix.slice(0, n - 2), ...k], first = list.shift(); // never start with a marked one
+  return Object.assign([first, ...shuffle(list)], { spare: mix.slice(n - 2) });
 };
 
 /* The official YouTube player. It is never covered: between moments the whole player is put away.
@@ -106,76 +107,77 @@ const TV = (() => {
   T.now = () => { const c = T.p.getCurrentTime(), w = performance.now(); if (c !== c0) { c0 = c; w0 = w; } return T.state === 1 ? c + Math.min(.3, (w - w0) / 1000) * T.rate : c; };
   T.speed = r => { T.rate = r; try { T.p.setPlaybackRate(r); } catch (e) { } };
   T.go = t => { T.p.seekTo(Math.max(0, t), true); if (T.state !== 1) T.p.playVideo(); };
-  /* Get the first fight ready, out of sight, while the game is being explained. Never while another game is timed. */
-  T.warm = () => T.opening ||= T.open(FILM, (T.list = todaysScenes())[0].m.a - 5).catch(() => { }).finally(() => { T.opening = null; });
+  /* Next fight in the same player. */
+  T.swap = async (id, start) => { if (!T.p || T.dead) return T.open(id, start); T.state = -1; T.err = 0; T.since = 0; c0 = -1; T.p.loadVideoById({ videoId: id, startSeconds: Math.max(0, Math.floor(start)) }); T.p.mute(); };
+  /* Get the first fight ready, out of sight, while the game is being explained. */
+  T.warm = () => { T.list = todaysClips(); return T.opening ||= T.open(T.list[0].id, T.list[0].at ?? 60).catch(() => { }).finally(() => { T.opening = null; }); };
   T.show = on => { $('#tv').classList.toggle('on', on); $('#quit').classList.toggle('away', on); };
   T.close = () => { try { T.p?.destroy(); } catch (e) { } T.p = null; c0 = -1; T.since = 0; $('#tv').innerHTML = ''; T.show(false); };
   return T;
 })();
 
 
-Games.fight = async () => {
-  const A = Arena, c = A.c, tv = $('#tv'), pre = $('#pre'), say = $('#say'), pads = $('#pads'), tall = A.H > A.W, LEAD = 1.5;
-  const list = TV.list || todaysScenes(), N = list.length; TV.list = null;
+Games.clip = async (N = 10) => {
+  const A = Arena, c = A.c, tv = $('#tv'), pre = $('#pre'), say = $('#say'), pads = $('#pads'), tall = A.H > A.W, PRE = 1, TIME = 2500;
+  const list = TV.list || todaysClips(), spare = list.spare || []; TV.list = null;
   const until = async (f, ms) => { const t0 = await A.frame(); for (let t = t0; !f(); t = await A.frame()) if (t - t0 > ms) return false; return true; };
-  /* One screen that never changes: picture, one line, pads. */
-  const padH = tall ? Math.min(190, A.H * .2) : Math.min(132, A.H * .17), lineH = tall ? 168 : 104, side = tall ? 14 : 24, top = tall ? Math.max(70, A.H * .1) : 20;
-  const w = Math.min(A.W - (tall ? 0 : 48), (A.H - top - lineH - padH - 24) * 16 / 9), h = w * 9 / 16, x0 = (A.W - w) / 2, y0 = top, pw = tall ? A.W - 2 * side : Math.max(w, 640), px = (A.W - pw) / 2, py = tall ? y0 + h + lineH : A.H - padH - 24;
-  for (const e of [tv, pre]) Object.assign(e.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: h + 'px' });
-  Object.assign(say.style, { left: px + 'px', top: y0 + h + 'px', width: pw + 'px', height: py - y0 - h + 'px' });
-  Object.assign(pads.style, { left: px + 'px', top: py + 'px', width: pw + 'px', height: padH + 'px' });
-  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 18); c.fillStyle = '#131c1d'; c.fill(); };
-  const put = (e, html) => { if (e.dataset.h === html) return; e.dataset.h = html; e.innerHTML = html; e.hidden = !html; };
-  const line = (big, small = '') => put(say, big ? `<div><h2>${big}</h2>${small ? `<p>${small}</p>` : ''}</div>` : '');
-  const setPads = l => { put(pads, l.map(p => `<div${p.c ? ` style="--k:${p.c}"` : ''}>${p.c ? '<i></i>' : ''}${p.n}</div>`).join('')); pads.className = ''; };
-  const lit = (good, mine = -1) => [...pads.children].forEach((e, i) => { e.className = i === good ? 'good' : i === mine ? 'mine' : good >= 0 || mine >= 0 ? 'dim' : ''; });
-  const jump = async (t, lead = LEAD) => { TV.go(t - lead); if (!await until(() => { const n = TV.state === 1 ? TV.now() : -9; return n >= t - lead - .6 && n < t + 1.6; }, 20000)) throw new Error('tv'); if (!await until(() => TV.now() >= t, 20000)) throw new Error('tv'); };
-  const reach = async t => { if (!await until(() => TV.now() >= t, 20000)) throw new Error('tv'); };
+  /* One screen that never changes: what to do on top, the picture, your five answers. */
+  const headH = tall ? 118 : 92, padH = tall ? Math.min(290, A.H * .3) : Math.min(196, A.H * .25), side = tall ? 12 : 24, top = tall ? Math.max(62, (A.H - headH - padH - 14 - A.W * 9 / 16) * .45) : 8;
+  const w = Math.min(A.W - (tall ? 0 : 48), (A.H - top - headH - padH - 28) * 16 / 9), h = w * 9 / 16, x0 = (A.W - w) / 2, y0 = top + headH, pw = tall ? A.W - 2 * side : Math.max(w, 680), px = (A.W - pw) / 2, py = y0 + h + 14;
+  const put = (e, o) => Object.assign(e.style, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v + 'px'])));
+  for (const e of [tv, pre]) put(e, { left: x0, top: y0, width: w, height: h });
+  put(say, { left: px, top, width: pw, height: headH }); put(pads, { left: px, top: py, width: pw, height: padH });
+  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 18); c.fillStyle = '#0d1822'; c.fill(); };
+  const html = (e, x) => { if (e.dataset.h === x) return; e.dataset.h = x; e.innerHTML = x; e.hidden = !x; };
+  /* mode: wait (nothing to do), watch, now (choose, the clock runs), ask (say what came first, no clock) */
+  const step = (mode, big, small = '') => { html(say, `<div><h2>${big}</h2><p>${small || '&nbsp;'}</p></div>${mode === 'now' ? `<i style="animation-duration:${TIME}ms"></i>` : ''}`); say.className = pads.className = mode; };
+  const ID = ['Left hand', 'Left kick', 'Right hand', 'Right kick', 'Nothing'];
+  html(pads, '<section><b>Left fighter</b><div>Hand</div><div>Kick</div></section><section><b>Right fighter</b><div>Hand</div><div>Kick</div></section><div class="none">No strike, or no fighting here</div>');
+  const P = $$('div', pads), lit = (good = -1, mine = -1) => P.forEach((e, i) => { e.classList.toggle('good', i === good); e.classList.toggle('mine', i === mine && i !== good); });
+  const at = k => P.findIndex(e => { const r = e.getBoundingClientRect(); return k.x >= r.left - 6 && k.x <= r.right + 6 && k.y >= r.top - 6 && k.y <= r.bottom + 6; });
+  const touch = async (max, last) => { A.clear(); const t0 = await A.frame(); A.cue = { clip: last === 5 ? 'ask' : 'now', pads: P.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), t0 }; try { for (let t = t0; t - t0 < max; t = await A.frame()) { const k = A.take('d'); if (!k) continue; const i = at(k); if (i >= 0 && i < last) return { i, rt: k.t - t0 - A.lag }; } return null; } finally { A.cue = null; } };
+  const reach = async (t, ms = 20000) => { if (!await until(() => TV.err || TV.now() >= t, ms) || TV.err) throw new Error('clip'); };
+  const jump = async (t, lead = PRE) => { TV.go(t - lead); if (!await until(() => { const n = TV.state === 1 ? TV.now() : -9; return TV.err || n >= t - lead - .7 && n < t + 1.5; }, 15000) || TV.err) throw new Error('clip'); await reach(t); };
 
-  const old = vals('fight').slice(-3).map(x => x.v), early = Math.min(.6, .3 + .1 * old.filter(x => x >= 12).length); // three good days in a row: the stopped clips end earlier
-  let n = 0, right = 0; const leads = [], seen = [], tally = { live: [0, 0], quiet: [0, 0], where: [0, 0], def: [0, 0] };
-  tv.hidden = false; for (const e of [say, pre, pads]) { e.hidden = true; e.dataset.h = ''; }
+  let n = 0, right = 0, man = 0, late = 0, skip = 0, fails = 0, err = 0; const rts = [], vids = [], bad = [];
+  tv.hidden = false; say.dataset.h = pre.dataset.h = ''; say.hidden = pre.hidden = true; lit();
+  const close = f => { const u = used(), k = f.m ? 'k' + f.m.h : f.id; u[k] = (u[k] || 0) + 1; local.put('used', u); vids.push(f.id); };
   try {
-    base(0); put(pre, '<p>Getting the fights ready</p>'); line('Touch the one who strikes first', 'Touch the fighter, or his pad below. If nobody strikes, do not touch.');
-    if (TV.opening) await TV.opening; if (!TV.p || TV.err) await TV.open(FILM, list[0].m.a - 5); const t0 = performance.now();
-    const ok = await until(() => { if (!TV.err && performance.now() - t0 > 7000 && !tv.classList.contains('tap')) { put(pre, ''); TV.show(true); tv.classList.add('tap'); line('Touch the picture once to start it'); } return TV.err || TV.state === 1 && TV.p.getCurrentTime() > .3; }, 45000);
-    if (!ok || TV.err) { const e = new Error('tv'); e.code = TV.err; throw e; }
-    const from = tv.classList.contains('tap') ? performance.now() : Math.max(TV.since, t0 - 1200); tv.classList.remove('tap'); TV.show(false);
-    await until(() => performance.now() - from > 3200, 4000); // the player shows its own title at first. Wait, out of sight, until it is gone
-    for (const s of list) {
-      const { m, q } = s, live = q === 'live' || q === 'quiet', col = x => SHORTS[x], mid = m.x ? x0 + w * (m.x[0] + m.x[1]) / 2 : 0, atk = m.c && m.s && m.c[m.s === 'L' ? 0 : 1];
-      const P = live ? m.c.map(x => ({ n: x, c: col(x) })) : q === 'def' ? [{ n: 'Block' }, { n: 'Hit back' }] : [{ n: 'Head' }, { n: 'Body' }, { n: 'Leg' }];
-      const good = q === 'quiet' ? -1 : q === 'live' ? (m.s === 'L' ? 0 : 1) : q === 'def' ? 'BC'.indexOf(m.d) : 'hbl'.indexOf(m.t);
-      const ask = live ? 'Who strikes first?' : q === 'def' ? `${m.by} ${m.does}. What does ${m.who} do?` : `${atk} kicks. Where?`;
-      base(n); put(pre, ''); setPads(P); line(ask, s.back ? 'You missed this one last time' : ''); TV.speed(1);
-      await jump(m.a); A.clear();
-      const end = q === 'live' ? m.h + .75 : q === 'quiet' ? m.h : m.h - Math.min(early, m.h - m.a - .6); let k = null, mine = -1, at = null, t1 = 0;
-      const hitPad = k => k.y >= py - 14 ? Math.max(0, Math.min(P.length - 1, Math.floor((k.x - px) / pw * P.length))) : live ? (k.x < mid ? 0 : 1) : -1;
-      TV.show(true); t1 = await A.frame();
-      if (live) {
-        A.cue = { live: 1, film: q === 'live' ? m.h : null, pads: P.map((_, i) => [px + pw * (i + .5) / P.length, py + padH / 2]), good, t0: t1 };
-        if (!await until(() => { if (!k && (k = A.take('d'))) { mine = hitPad(k); at = TV.now() - (performance.now() - k.t + A.lag) / 1000; lit(-1, mine); } return TV.now() >= end; }, 20000)) throw new Error('tv');
-        A.cue = null; TV.show(false);
-      } else {
-        await reach(end); TV.show(false); A.clear(); pads.className = 'now'; t1 = await A.frame(); base(n); put(pre, '<p>Now</p>');
-        A.cue = { pads: P.map((_, i) => [px + pw * (i + .5) / P.length, py + padH / 2]), good, t0: t1 };
-        for (let t = t1; t - t1 < 3000; t = await A.frame()) { k = A.take('d'); if (!k) continue; mine = hitPad(k); if (mine >= 0) break; }
-        A.cue = null; pads.className = ''; put(pre, '');
+    for (let i = 0; n < N && list.length; i++) {
+      const f = list.shift(); base(n); lit(); html(pre, `<div class="next"><small>Fight ${n + 1} of ${N}</small><b>${esc(f.name)}</b><span>${esc(f.ev)}</span></div>`);
+      step('wait', 'Get ready', 'Watch both fighters. The clip will stop.');
+      try {
+        /* 1. load, out of sight, until the player has put its own title away */
+        if (i) await TV.swap(f.id, f.at ?? 60); else { if (TV.opening) await TV.opening; if (!TV.p) await TV.open(f.id, f.at ?? 60); }
+        const t0 = performance.now(), plays = () => TV.err || TV.state === 1 && TV.p.getCurrentTime() > .2;
+        if (!await until(plays, 7000)) { html(pre, ''); TV.show(true); tv.classList.add('tap'); step('wait', 'Touch the picture to start it', 'Your phone wants one touch first. Low Power Mode off helps.'); const ok = await until(plays, 25000); tv.classList.remove('tap'); TV.show(false); if (!ok) throw new Error('clip'); }
+        if (TV.err) throw new Error('clip');
+        const len = TV.p.getDuration() || 300, m = f.m, T = m ? m.h - .35 : len * rnd(.14, .88), from = m ? m.a : T - rnd(2.2, 4.2);
+        TV.speed(1); await until(() => performance.now() - TV.since > 2600, 4000); step('wait', 'Get ready', 'Starting now'); await jump(from); fails = 0;
+        /* 2. watch */
+        html(pre, ''); step('watch', 'Watch', 'Who is going to strike, and with what?'); TV.show(true); await reach(T); TV.show(false);
+        /* 3. choose, with the clock running */
+        base(n); html(pre, '<div class="q">?</div>'); step('now', 'Choose now', 'What comes next?'); if (A.audio()?.state === 'running') A.tone(740, 90, .25);
+        const a = await touch(TIME, 4); if (a && a.rt < FAST) { await A.say('Too soon'); list.push(f); continue; }
+        lit(-1, a ? a.i : -1); html(pre, '');
+        /* 4. look again, slowly */
+        step('watch', a ? `You said: ${ID[a.i].toLowerCase()}` : 'Too late', 'Look again, slowly. What comes first?'); await jump(T - .4); TV.speed(.5); base(n); TV.show(true); await reach(T + (m ? .75 : 1.7)); TV.show(false); TV.speed(1); base(n);
+        /* 5. the answer: from the app where it knows, from you where only your eyes know */
+        let g = m ? (m.s === 'R' ? 2 : 0) + (m.w === 'G' ? 1 : 0) : -1;
+        if (!m) { step('ask', 'What came first?', 'Touch what you saw. Take your time.'); const b = await touch(20000, 5); g = b ? b.i : 4; }
+        close(f); if (g === 4) { skip++; if (skip <= 8 && spare.length) list.push(spare.shift()); if (skip > 8) n++; step('wait', 'No strike there', 'It does not count. You get another one.'); await A.hold(900); continue; }
+        n++; const yes = a && a.i === g; if (!a) late++; else { rts.push(a.rt); if (yes) right++; if (a.i >> 1 === g >> 1) man++; }
+        lit(g, a ? a.i : -1); step(yes ? 'yes' : 'wait', yes ? 'Right call' : a ? a.i >> 1 === g >> 1 ? 'Right fighter, other weapon' : 'Not this time' : 'Too late', m ? `${m.sign} ${m.next}` : `It was the ${ID[g].toLowerCase()}.`);
+        await A.hold(m ? 4200 : 1500);
+      } catch (e) {
+        if (e.message !== 'clip') { if (e.message !== 'tv') throw e; }
+        TV.show(false); err = TV.err || err; if ([100, 101, 150].includes(TV.err)) bad.push(f.id); if (++fails >= 4) { const z = new Error('tv'); z.code = err; throw z; }
+        if (spare.length) list.push(spare.shift()); if (!TV.p) await TV.open(list[0].id, list[0].at ?? 60).catch(() => { });
       }
-      const soon = q === 'live' && at != null && at < m.g - .25, late = q === 'live' && at != null && at > m.h + .6, yes = q === 'quiet' ? !k : mine === good && !soon && !late;
-      n++; seen.push([m.id, q, yes ? 1 : 0]); tally[q][1]++; if (yes) { right++; tally[q][0]++; if (q === 'live') leads.push(m.h - at); }
-      base(n); lit(good, mine);
-      if (q === 'quiet') { line(yes ? 'Right. Nothing came.' : 'Nothing came.', yes ? '' : 'Wait until the body really moves.'); await A.hold(1500); continue; }
-      const off = at == null ? '' : Math.abs(m.h - at) < .05 ? ' right as it landed' : ` ${Math.abs(m.h - at).toFixed(1)} s ${at < m.h ? 'before' : 'after'} it landed`;
-      const told = q === 'live' ? (soon ? 'Too soon. ' : !k ? 'Missed. ' : yes ? 'Yes,' + off + '.' : late ? 'Too late. ' : 'No. ') + (yes ? '' : `It was ${atk}.`) : (yes ? 'Yes. ' : mine < 0 ? 'Too slow. ' : 'No. ') + (q === 'def' ? `${m.who} ${m.d === 'B' ? 'blocks' : 'hits back'}.` : `To the ${{ h: 'head', b: 'body', l: 'leg' }[m.t]}.`);
-      /* the same moment, slowly, with the one thing to look for */
-      line(told, m.sign); await jump(m.h - .95, 1); TV.speed(.5); TV.show(true); await reach(m.h + .35); TV.show(false); TV.speed(1);
-      line(m.sign, `<b>Next time:</b> ${m.next}`); A.clear(); A.cue = { rest: 1, t0: performance.now() };
-      const r0 = await A.frame(); for (let t = r0; t - r0 < 4200; t = await A.frame()) if (A.take('d') && t - r0 > 300) break; A.cue = null;
     }
-    const L = med(leads), weak = Object.keys(tally).sort((p, q) => tally[p][0] / tally[p][1] - tally[q][0] / tally[q][1])[0], sure = tally.live[0] >= 5 && tally.quiet[0] >= 2;
-    return pack(right, { rts: [], n: N, acc: right / N, seen, cut: early, why: sure && L != null ? `When you were right, you touched ${Math.abs(L) < .05 ? 'just as it landed' : `about ${Math.abs(L).toFixed(1)} s ${L > 0 ? 'before' : 'after'} it landed`}.` : 'Your timing shows here once you have 5 strikes right and wait when nothing comes.',
-      tip: right === N ? '' : { live: '<b>Work on: who strikes first.</b> Look at shoulders and hips, not at the gloves.', quiet: '<b>Work on: patience.</b> You touch when nothing comes. Wait for the body to move.', where: '<b>Work on: where the kick goes.</b> A hip that turns over goes high. A lean back goes low or to the body.', def: '<b>Work on: defence.</b> Ask yourself: is he balanced enough to hit back?' }[weak] + ' What you missed comes back next time.',
-      sub: [['Who strikes first', 'live'], ['Waiting when nothing comes', 'quiet'], ['Where the kick goes', 'where'], ['Defence', 'def']].map(x => [x[0], `${tally[x[1]][0]} of ${tally[x[1]][1]}`, '']) });
-  } finally { tv.classList.remove('tap'); TV.close(); tv.hidden = say.hidden = pre.hidden = pads.hidden = true; }
+    if (bad.length) local.put('blocked', [...new Set([...local.get('blocked', []), ...bad])]); // only after a round that worked, so a bad connection blocks nothing
+    const seenN = Object.keys(used()).filter(k => BANK.some(f => f[0] === k)).length;
+    return pack(n ? right / n * N : null, { rts, n, acc: n ? right / n : 0, vids, why: '', tip: !n || right === n ? '' : man > right ? '<b>Work on: hand or kick.</b> You see who starts. Now look at the hips: a kick turns the hip first.' : '<b>Work on: who starts.</b> Rest your eyes on the chest, not on the gloves.',
+      sub: [['Right fighter', `${man} of ${n}`, ''], ['Time to choose', rts.length ? R(med(rts)) : null, 'ms'], ['Too late', late, ''], ['Fights you have seen', `${seenN} of ${BANK.length}`, '']] });
+  } finally { tv.classList.remove('tap'); TV.close(); tv.hidden = say.hidden = pre.hidden = pads.hidden = true; pads.dataset.h = ''; }
 };
