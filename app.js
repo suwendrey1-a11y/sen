@@ -11,7 +11,7 @@ const AREAS = {
   clip: { n: 'Read the fight', kind: 'Training', what: 'Ten clips, ten fights', how: '<b>1. Watch.</b> A clip plays from a random fight.<br><b>2. Choose.</b> It stops and you hear a tone. You have 2.5 seconds: left or right fighter, hand or kick?<br><b>3. Look again.</b> You see it slowly and touch what came first.', why: 'Top fighters win time by seeing things early, not by having faster nerves.', u: 'of 10', up: true, k: 0, te: .2, min: 5 },
 };
 /* One small drawing per game: it shows what you do. The filled shape is the one to touch. */
-const PIC = (b => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, `<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3.4" aria-hidden="true">${v}</svg>`])))({
+const PIC = (b => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, `<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">${v}</svg>`])))({
   spark: '<circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="16" fill="currentColor" stroke="none"/>',
   gates: '<circle cx="15" cy="15" r="11"/><circle cx="45" cy="15" r="12.7" fill="currentColor" stroke="none"/><circle cx="15" cy="45" r="11"/><circle cx="45" cy="45" r="11"/>',
   palus: '<path d="M30 12V44" stroke-width="7"/><circle cx="30" cy="9" r="7.5" fill="currentColor" stroke="none"/><circle cx="11" cy="23" r="6.5"/><circle cx="49" cy="23" r="6.5"/><circle cx="30" cy="50" r="8"/>',
@@ -84,13 +84,15 @@ const go = t => { tab = t; $$('nav [data-tab]').forEach(b => b.dataset.tab === (
 $$('nav [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
 const render = () => PAGES[tab]();
 
+/* Your last eight results as one thin line. The dot is the newest. */
+const spark = h => { const v = h.slice(-8).map(x => x.v); if (v.length < 2) return ''; const lo = Math.min(...v), d = Math.max(...v) - lo || 1, P = v.map((y, i) => [3 + i / (v.length - 1) * 94, 21 - (y - lo) / d * 18]); return `<svg class="trend" viewBox="0 0 100 24" aria-hidden="true"><polyline points="${P.map(p => p.map(n => n.toFixed(1)).join()).join(' ')}"/><circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1].toFixed(1)}" r="2.4"/></svg>`; };
 const PAGES = {
   today() {
     const n = thisWeek().length, l = plan(), lastS = S.sessions.filter(full).at(-1), rest = lastS && new Date(lastS.ts).toDateString() === new Date().toDateString(), done = n >= PER_WEEK;
     const title = !S.sessions.some(s => s.v === 2) ? 'Set your first marks' : done ? 'Week complete' : rest ? 'Done for today' : `Session ${n + 1} of ${PER_WEEK}`;
     const say = done ? 'Three sessions are in. Rest now.' : rest ? 'Rest a day. The next one is ready when you are.' : `${l.length} games. About ${minutes(l)} minutes.`;
-    $('#todayL').innerHTML = `<div class="hero"><h1>${title}</h1><p class="lead">${say}</p><button class="go" id="start">${rest || done ? 'Train anyway' : 'Start session'}</button></div>`;
-    $('#todayR').innerHTML = `<div id="plan">${IDS.map(g => { const h = vals(g), on = l.includes(g), q = goal(g); return `<button class="g${on ? '' : ' off'}" data-g="${g}">${PIC[g]}<span><b>${AREAS[g].n}</b><em>${AREAS[g].what}</em></span><span class="num">${!on ? 'Done this week' : q == null ? 'New' : `Goal ${fmt(g, q)}`}</span></button>`; }).join('')}<div class="rank" role="img" aria-label="${n} of ${PER_WEEK} sessions done this week"><div>${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><span>${n} of ${PER_WEEK} this week</span></div></div>`;
+    $('#todayL').innerHTML = `<div class="hero"><div class="rank" role="img" aria-label="${n} of ${PER_WEEK} sessions done this week">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}<span>${n} of ${PER_WEEK} this week</span></div><h1>${title}</h1><p class="lead">${say}</p><button class="go" id="start">${rest || done ? 'Train anyway' : 'Start session'}</button></div>`;
+    $('#todayR').innerHTML = `<div id="plan">${IDS.map(g => { const h = vals(g), on = l.includes(g), q = goal(g); return `<button class="g${on ? '' : ' off'}" data-g="${g}">${PIC[g]}<span><b>${AREAS[g].n}</b><em>${AREAS[g].what}</em></span><span class="num">${!on ? 'Done this week' : q == null ? 'New' : `Goal ${fmt(g, q)}`}</span>${spark(h)}</button>`; }).join('')}</div>`;
     $('#start').onclick = () => session(l, 'full');
     $$('#plan [data-g]').forEach(b => b.onclick = () => session([b.dataset.g], 'single'));
   },
@@ -152,7 +154,7 @@ function chart() {
   const ys = h.map(x => x.v), lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * .15 || hi * .05, X = i => 48 + i / (h.length - 1) * (w - 110), Y = y => 16 + (hi + pad - y) / (hi - lo + 2 * pad) * (H - 52);
   v.innerHTML = [lo, hi].map(y => `<text x="0" y="${Y(y) + 5}">${R(y)}</text>`).join('') + `<path d="M48 ${H - 30}H${w - 62}" stroke="var(--c)"/>`
     + (h.length >= LEARN + 3 ? `<path d="M48 ${Y(b)}H${w - 62}" stroke="var(--c)" stroke-dasharray="3 6"/><text x="${w}" y="${Y(b) + 5}" text-anchor="end">Start</text>` : '')
-    + `<polyline class="draw" pathLength="1" points="${h.map((x, i) => X(i) + ',' + Y(x.v)).join(' ')}" fill="none" stroke="var(--c)" stroke-width="3" stroke-linejoin="round"/>` + h.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.v)}" r="5.5" fill="${i < LEARN ? 'var(--b)' : 'var(--c)'}" stroke="var(--c)" stroke-width="2"><title>${dateOf(x.ts)}: ${fmt(g, x.v)}</title></circle>`).join('')
+    + `<polyline class="draw" pathLength="1" points="${h.map((x, i) => X(i) + ',' + Y(x.v)).join(' ')}" fill="none" stroke="var(--c)" stroke-linejoin="round"/>` + h.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.v)}" r="4.5" fill="${i < LEARN ? 'var(--b)' : 'var(--c)'}" stroke="var(--c)" stroke-width="2"><title>${dateOf(x.ts)}: ${fmt(g, x.v)}</title></circle>`).join('')
     + `<text x="48" y="${H - 6}">${dateOf(h[0].ts)}</text><text x="${w - 62}" y="${H - 6}" text-anchor="end">${dateOf(h.at(-1).ts)}</text>`;
 }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!Arena.on && $('#flow').hidden && tab === 'progress') render(); }, 150); });
@@ -180,7 +182,7 @@ async function session(list, kind) {
   for (let i = 0; i < list.length;) {
     const g = list[i], A = AREAS[g], t = goal(g), h = vals(g, s.id), slow = check.hz && check.hz < 55;
     if (g === 'clip') TV.warm();
-    const q = await card(`<div class="plate">${PIC[g]}</div><p class="step">${list.length > 1 ? `Game ${i + 1} of ${list.length}. ` : ''}${A.what}</p><h1>${A.n}</h1><p class="how">${A.how}</p>
+    const q = await card(`<div class="pic">${PIC[g]}</div><p class="step">${list.length > 1 ? `Game ${i + 1} of ${list.length}. ` : ''}${A.what}</p><h1>${A.n}</h1><p class="how">${A.how}</p>
       <p class="tip"><b>Why:</b> ${A.why}</p><p><b>Goal:</b> ${t == null ? g === 'clip' ? 'set your first mark. Pure guessing gives 2 or 3 of 10.' : 'set your first mark. Aim for 90% correct.' : `${A.up ? 'reach' : 'beat'} <span class="num">${fmt(g, t)}</span>.`} ${h.length && h.length < LEARN ? 'You are still learning this game.' : ''}</p>
       ${slow ? `<p>Your screen runs at ${check.hz} refreshes per second. Turn Low Power Mode off for true readings.</p>` : ''}
       <div class="row"><button class="go" data-r="go">Go</button>${list.length > 1 ? '<button data-r="skip">Skip</button>' : ''}<button data-r="end">${s.games.length ? 'End session' : 'Cancel'}</button></div>`);
@@ -195,7 +197,7 @@ async function session(list, kind) {
     res = { g, goal: t, ...res }; res.hit = met(g, res.v, t); s.games.push(res); save(s);
     const prev = h.at(-1)?.v, d = prev != null && res.v != null ? (A.up ? res.v - prev : prev - res.v) : null;
     const head = res.v == null ? 'No clean reading' : t == null ? 'Mark set' : res.hit ? 'Goal hit' : 'Not this time';
-    await card(`<div class="plate${res.hit ? ' hit' : ''}"><div class="big num">${res.v == null ? '–' : `<span id="cnt">${R(res.v)}</span><small>${A.u}</small>`}</div></div><p class="step">${A.n}</p><h1>${head}</h1>
+    await card(`<div class="big num${res.hit ? ' hit' : ''}">${res.v == null ? '–' : `<span id="cnt">${R(res.v)}</span><small>${A.u}</small>`}</div><p class="step">${A.n}</p><h1>${head}</h1>
       <p>${res.why || LABEL[g]}${t != null ? ` Goal was ${fmt(g, t)}.` : ''}${d != null ? ` ${Math.abs(d) < .5 ? 'Same as' : (A.u === 'ms' ? R(Math.abs(d)) + ' ms ' : Math.abs(R(d)) + ' ') + (d > 0 ? 'better than' : 'behind')} last time.` : ''}</p>
       <dl class="num"><dt>Correct</dt><dd>${R(res.acc * 100)}%</dd>${res.sub.map(x => `<dt>${x[0]}</dt><dd>${x[1] ?? '–'}${x[2] ? ' ' + x[2] : ''}</dd>`).join('')}</dl>
       ${res.acc < .85 && !['clip', 'last'].includes(g) ? '<p>Too many mistakes. Slow down a touch until you are above 90%, then push.</p>' : ''}

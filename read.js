@@ -127,7 +127,7 @@ Games.clip = async (N = 10) => {
   const put = (e, o) => Object.assign(e.style, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v + 'px'])));
   for (const e of [tv, pre]) put(e, { left: x0, top: y0, width: w, height: h });
   put(say, { left: px, top, width: pw, height: headH }); put(pads, { left: px, top: py, width: pw, height: padH });
-  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 4); c.fillStyle = '#071f21'; c.fill(); };
+  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 16); c.fillStyle = '#0a0d0c'; c.fill(); };
   const html = (e, x) => { if (e.dataset.h === x) return; e.dataset.h = x; e.innerHTML = x; e.hidden = !x; };
   /* mode: wait (nothing to do), watch, now (choose, the clock runs), ask (say what came first, no clock) */
   const step = (mode, big, small = '') => { html(say, `<div><h2>${big}</h2><p>${small || '&nbsp;'}</p></div>${mode === 'now' ? `<i style="animation-duration:${TIME}ms"></i>` : ''}`); say.className = pads.className = mode; };

@@ -13,7 +13,7 @@ const Arena = (() => {
     const d = Math.min(devicePixelRatio || 1, 2);
     A.W = innerWidth; A.H = innerHeight; A.u = Math.min(A.W, A.H) / 100; A.cx = A.W / 2; A.cy = A.H / 2;
     cv.width = A.W * d; cv.height = A.H * d; c.setTransform(d, 0, 0, d, 0, 0);
-    A.bg = c.createRadialGradient(A.cx, A.cy, 0, A.cx, A.cy, Math.hypot(A.W, A.H) / 2); A.bg.addColorStop(0, '#12383a'); A.bg.addColorStop(1, '#0d2b2d');
+    A.bg = c.createRadialGradient(A.cx, A.cy, 0, A.cx, A.cy, Math.hypot(A.W, A.H) / 2); A.bg.addColorStop(0, '#141918'); A.bg.addColorStop(1, '#101413');
   };
   const loop = ts => {
     raf = requestAnimationFrame(loop);
@@ -62,7 +62,7 @@ const Arena = (() => {
     try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
     try {
       /* one slow breath: the ring closes, then the game starts */
-      if (!A.fast) await A.hold(2200, t => { const p = Math.min(1, t / 2000), e = p * p * (3 - 2 * p); A.base(); A.ring(A.cx, A.cy, 15 * A.u, '#26504f', .7); c.beginPath(); c.arc(A.cx, A.cy, 15 * A.u, -Math.PI / 2, -Math.PI / 2 + e * Math.PI * 2); c.strokeStyle = ACC; c.lineCap = 'round'; c.lineWidth = .7 * A.u; c.stroke(); c.lineCap = 'butt'; A.text('Ready', A.cx, A.cy, 5); });
+      if (!A.fast) await A.hold(2200, t => { const p = Math.min(1, t / 2000), e = p * p * (3 - 2 * p); A.base(); A.ring(A.cx, A.cy, 15 * A.u, '#262e2b', .7); c.beginPath(); c.arc(A.cx, A.cy, 15 * A.u, -Math.PI / 2, -Math.PI / 2 + e * Math.PI * 2); c.strokeStyle = ACC; c.lineCap = 'round'; c.lineWidth = .7 * A.u; c.stroke(); c.lineCap = 'butt'; A.text('Ready', A.cx, A.cy, 5); });
       return await game();
     } finally {
       A.on = false; A.cue = null; cancelAnimationFrame(raf); raf = 0; cv.parentNode.hidden = true;
@@ -73,9 +73,9 @@ const Arena = (() => {
   /* drawing */
   A.base = () => { c.fillStyle = A.bg; c.fillRect(0, 0, A.W, A.H); c.fillStyle = ACC; c.fillRect(0, 0, A.W * A.prog, 3); };
   A.disc = (x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); };
-  A.ring = (x, y, r, s = '#7fa39c', w = .45) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.strokeStyle = s; c.lineWidth = w * A.u; c.stroke(); };
+  A.ring = (x, y, r, s = '#5d6864', w = .45) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.strokeStyle = s; c.lineWidth = w * A.u; c.stroke(); };
   A.sq = (x, y, r, f) => { c.fillStyle = f; c.fillRect(x - r, y - r, 2 * r, 2 * r); };
-  A.text = (s, x, y, size, f = WHITE) => { c.fillStyle = f; c.font = `700 ${size * A.u}px Kaku, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
+  A.text = (s, x, y, size, f = WHITE) => { c.fillStyle = f; c.font = `500 ${size * A.u}px Kaku, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
 
   /* Wait. Returns the first touch, if one comes too soon. */
   A.hold = async (ms, draw) => {
@@ -102,7 +102,7 @@ const Arena = (() => {
 })();
 
 /* Night sea, sand, low sun. */
-const BG = '#0d2b2d', WHITE = '#f6ecdc', ACC = '#f2b04b', MUTE = '#aecac3';
+const BG = '#101413', WHITE = '#f1f0eb', ACC = '#dcc6a2', MUTE = '#97a09b';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 const shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const med = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -156,7 +156,7 @@ const Games = {
     const P = [[0, -33], [-24, -14], [24, -14], [-20, 12], [20, 12]].map(p => [A.cx + p[0] * A.u, A.cy + p[1] * A.u]);
     const rt = [], mt = [], tot = [], off = []; let wrong = 0, early = 0, bad = 0, last = -1;
     const scene = (lit, down) => {
-      A.base(); c.strokeStyle = '#35605f'; c.lineWidth = .35 * A.u; c.strokeRect(A.cx - 3 * A.u, A.cy - 24 * A.u, 6 * A.u, 50 * A.u);
+      A.base(); c.strokeStyle = '#3a4440'; c.lineWidth = .35 * A.u; c.strokeRect(A.cx - 3 * A.u, A.cy - 24 * A.u, 6 * A.u, 50 * A.u);
       P.forEach((p, i) => i === lit ? A.disc(p[0], p[1], r, WHITE) : (A.disc(p[0], p[1], r, BG), A.ring(p[0], p[1], r)));
       A.ring(H[0], H[1], hr, ACC, down ? 1.6 : .45); A.text(down ? '' : 'Guard', H[0], H[1], 3.8);
     };
