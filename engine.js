@@ -154,11 +154,13 @@ const Games = {
   async palus(N = 30) {
     const A = Arena, c = A.c, r = 7.5 * A.u, H = [A.cx, A.cy + 40 * A.u], hr = 9 * A.u;
     const P = [[0, -33], [-24, -14], [24, -14], [-20, 12], [20, 12]].map(p => [A.cx + p[0] * A.u, A.cy + p[1] * A.u]);
-    const rt = [], mt = [], tot = [], off = []; let wrong = 0, early = 0, bad = 0, last = -1;
+    const rt = [], mt = [], tot = [], off = []; let wrong = 0, early = 0, bad = 0, last = -1, split = null;
     const scene = (lit, down) => {
       A.base(); c.strokeStyle = '#3a4440'; c.lineWidth = .35 * A.u; c.strokeRect(A.cx - 3 * A.u, A.cy - 24 * A.u, 6 * A.u, 50 * A.u);
       P.forEach((p, i) => i === lit ? A.disc(p[0], p[1], r, WHITE) : (A.disc(p[0], p[1], r, BG), A.ring(p[0], p[1], r)));
       A.ring(H[0], H[1], hr, ACC, down ? 1.6 : .45); A.text(down ? '' : 'Guard', H[0], H[1], 3.8);
+      /* The last strike in two parts. Gone as soon as the finger is down, so nothing distracts from the signal. */
+      if (!down && split) [['Reaction', -28], ['Hand speed', 28]].forEach(([n, x], j) => { A.text(split[j] + ' ms', H[0] + x * A.u, H[1] - 2 * A.u, 5, ACC); A.text(n, H[0] + x * A.u, H[1] + 3.4 * A.u, 3, MUTE); });
     };
     for (let i = 0, g = 0; i < N && g < N * 2; g++) {
       A.prog = i / N; A.clear(); scene(-1, 0); A.cue = { down: 1, x: H[0], y: H[1], t0: 0 }; let k = null;
@@ -170,14 +172,14 @@ const Games = {
       const t0 = await A.frame(); scene(w, 1); A.cue = { strike: 1, x: P[w][0], y: P[w][1], t0 }; const jit = performance.now() - t0 > A.period * 1.2;
       let up = null, hit = null; t = t0;
       while (t - t0 < 1800 && !hit) { t = await A.frame(); if (!up) { up = A.take('u'); } hit = A.take('d'); }
-      A.cue = null; if (jit) { bad++; continue; }
+      A.cue = null; split = null; if (jit) { bad++; continue; }
       if (up && up.t - t0 - A.lag < FAST) { early++; await A.say('Too soon'); continue; }
       i++; const n = hit && near(hit, P);
       if (!up || !hit || n.i !== w || n.d > r * 1.8) { wrong++; await A.say('Missed', WHITE, 300); continue; }
-      rt.push(up.t - t0 - A.lag); mt.push(hit.t - up.t); tot.push(hit.t - t0 - A.lag); off.push(n.d / r);
+      rt.push(up.t - t0 - A.lag); mt.push(hit.t - up.t); tot.push(hit.t - t0 - A.lag); off.push(n.d / r); split = [R(rt.at(-1)), R(mt.at(-1))];
     }
     const acc = (N - wrong) / N;
-    return pack(med(tot) / acc, { rts: tot, n: N, bad, acc, sub: [['Reaction (hand leaves guard)', R(med(rt)), 'ms'], ['Movement (guard to target)', R(med(mt)), 'ms'], ['On target', (N - wrong) + ' of ' + N, '']] });
+    return pack(med(tot) / acc, { rts: tot, n: N, bad, acc, part: rt.length ? [R(med(rt)), R(med(mt))] : null, sub: [['Too soon', early, '']] });
   },
 
   async last(ms = 180000) {
