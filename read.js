@@ -123,11 +123,11 @@ Games.clip = async (N = 10) => {
   const until = async (f, ms) => { const t0 = await A.frame(); for (let t = t0; !f(); t = await A.frame()) if (t - t0 > ms) return false; return true; };
   /* One screen that never changes: what to do on top, the picture, your five answers. */
   const headH = tall ? 118 : 92, padH = tall ? Math.min(290, A.H * .3) : Math.min(196, A.H * .25), side = tall ? 12 : 24, top = tall ? Math.max(62, (A.H - headH - padH - 14 - A.W * 9 / 16) * .45) : 8;
-  const w = Math.min(A.W - (tall ? 0 : 48), (A.H - top - headH - padH - 28) * 16 / 9), h = w * 9 / 16, x0 = (A.W - w) / 2, y0 = top + headH, pw = tall ? A.W - 2 * side : Math.max(w, 680), px = (A.W - pw) / 2, py = y0 + h + 14;
+  const w = Math.min(A.W - (tall ? 0 : 48), (A.H - top - headH - padH - 36) * 16 / 9), h = w * 9 / 16, x0 = (A.W - w) / 2, y0 = top + headH + 8, pw = tall ? A.W - 2 * side : Math.max(w, 680), px = (A.W - pw) / 2, py = y0 + h + 14;
   const put = (e, o) => Object.assign(e.style, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v + 'px'])));
   for (const e of [tv, pre]) put(e, { left: x0, top: y0, width: w, height: h });
   put(say, { left: px, top, width: pw, height: headH }); put(pads, { left: px, top: py, width: pw, height: padH });
-  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 18); c.fillStyle = '#0d1822'; c.fill(); };
+  const base = i => { A.prog = i / N; A.base(); c.beginPath(); c.roundRect(x0, y0, w, h, tall ? 0 : 4); c.fillStyle = '#071f21'; c.fill(); };
   const html = (e, x) => { if (e.dataset.h === x) return; e.dataset.h = x; e.innerHTML = x; e.hidden = !x; };
   /* mode: wait (nothing to do), watch, now (choose, the clock runs), ask (say what came first, no clock) */
   const step = (mode, big, small = '') => { html(say, `<div><h2>${big}</h2><p>${small || '&nbsp;'}</p></div>${mode === 'now' ? `<i style="animation-duration:${TIME}ms"></i>` : ''}`); say.className = pads.className = mode; };
